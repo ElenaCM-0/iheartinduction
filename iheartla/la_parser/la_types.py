@@ -305,6 +305,14 @@ class NodeInfo(object):
         self.symbols = symbols or set()  # symbols covered by the node
         self.ir = ir
 
+class InductionNodeInfo(NodeInfo):
+    def __init__(self, la_type=None, content=None, symbols=None, ir=None, induction_symbols = None, induction_keywords = None):
+            super().__init__(la_type=la_type, content=content, symbols=symbols, ir=ir)
+            self.induction_symbols = induction_symbols
+            self.induction_keywords = induction_keywords
+
+    def create(induction_info, la_type=None, content=None, symbols=None, ir=None):
+        return InductionNodeInfo(la_type=la_type, content=content, symbols=symbols, ir=ir, induction_symbols=induction_info.induction_symbols, induction_keywords= induction_info.induction_keywords)
 
 class CodeNodeInfo(object):
     def __init__(self, content=None, pre_list=None):

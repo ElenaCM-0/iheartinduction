@@ -296,15 +296,6 @@ class TypeWalker(NodeWalker):
         for key, paramData in self.opt_dict.items():
             paramData.symtable.update(self.main_param.symtable)
 
-    def filter_symbol(self, symbol):
-        if '`' in symbol:
-            new_symbol = symbol.replace('`', '')
-            if not self.pattern.fullmatch(new_symbol) or is_keyword(new_symbol):
-                new_symbol = symbol
-        else:
-            new_symbol = symbol
-        return new_symbol
-
     def gen_json_content(self):
         new_lhs_list = copy.deepcopy(self.lhs_list)
         # generated ret sym is not supposed to be used in glossary
@@ -2105,6 +2096,10 @@ class TypeWalker(NodeWalker):
     def walk_InductionHypothesis(self, node, **kwargs):
         equality_info = self.walk(node.eq)
 
+        # Check that the equality contains $n in at least one side
+
+
+
         ##!# This is wrong, figure out why
 
         return equality_info.copy()
@@ -2138,13 +2133,10 @@ class TypeWalker(NodeWalker):
         return node_info
 
     def walk_InductionIdentifier(self, node, **kwargs):
-        pass
-
-    def walk_InductionN(self, node, **kwargs):
-        pass
-
-    def walk_InductionReference(self, node, **kwargs):
-        pass
+        if node.var:
+            return InductionNodeInfo(induction_symbols={node.var.value}, la_type = )
+        else:
+            return InductionNodeInfo(induction_keywords={node.op.value})
 
     def walk_IfCondition(self, node, **kwargs):
         condition_node = ConditionNode(cond_type=ConditionType.ConditionOr, raw_text=node.text, parse_info=node.parseinfo)
@@ -2529,27 +2521,43 @@ class TypeWalker(NodeWalker):
         return node_info
 
     def walk_IdentifierAlone(self, node, **kwargs):
+        def add_to_used_params(val):
+            if self.local_func_parsing and value in self.parameters and value not in self.used_params:
+                self.used_params.append(value)
+            if self.visiting_opt and value in self.parameters and value not in self.used_params:
+                self.used_params.append(value)
+
+        def induction_walk(val):
+            info = self.walk(value)
+            return InductionNodeInfo.create(info, node_type, node.induction_value, {}, ir_node)
+
+
         node_type = LaVarType(VarTypeEnum.INVALID)
+        induction = False
         if node.value:
             value = node.value
+            add_to_used_params(value)
         elif node.id:
-            value = '`' + node.id + '`'
+            if not self.pattern.fullmatch(node.id) or is_keyword(node.id):
+                value = node.id
+            else:
+                value = '`' + node.id + '`'
+            add_to_used_params(value)
+        elif node.induction_value:
+            return induction_walk(node.induction_value)
         else:
             value = node.const
-        value = self.filter_symbol(value)
-        #
+            add_to_used_params(value)
+
         ir_node = IdNode(value, parse_info=node.parseinfo)
-        if self.local_func_parsing and value in self.parameters and value not in self.used_params:
-            self.used_params.append(value)
-        if self.visiting_opt and value in self.parameters and value not in self.used_params:
-            self.used_params.append(value)
+
         node_type = self.get_sym_type(value)
-        # if value in self.symtable:
-        #     node_type = self.symtable[value]
+
         node_type.symbol = value
         ir_node.la_type = node_type
-        node_info = NodeInfo(node_type, value, {value}, ir_node)
-        return node_info
+        
+        return NodeInfo(node_type, value, {value}, ir_node)
+        
 
     def walk_Factor(self, node, **kwargs):
         node_info = None

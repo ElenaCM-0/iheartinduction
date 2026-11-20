@@ -25,7 +25,7 @@ class IRNodeType(Enum):
     Induction = 56
     InductionHypothesis = 57
     InductionStep = 58
-    InductionExpression = 59
+    InductionEquality = 59
     # if condition
     Condition = 99
     In = 100
@@ -1015,21 +1015,18 @@ class InductionHypothesisNode(IRNode):
         super().__init__(IRNodeType.InductionHypothesis, parse_info=parse_info, raw_text=raw_text)
         self.lhs = lhs
         self.rhs = rhs
+        
 
 class InductionStepNode(IRNode):
     def __init__(self, expression, parse_info, raw_text):
         super().__init__(IRNodeType.InductionStep, parse_info=parse_info, raw_text=raw_text)
-        self.expression = expression
+        self.expression = ExpressionNode(expression)
         self.change = None
 
-class InductionExpressionNode(ExpressionNode):
-    def __init__(self, parse_info, raw_text):
-        super().__init__(IRNodeType.InductionExpression, parse_info=parse_info, raw_text=raw_text)
-        ##!# Completar esto
 
 class ChainEqualityNode(IRNode):
     def __init__(self, parse_info, raw_text, steps):
-        super().__init__(IRNodeType.InductionExpression, parse_info=parse_info, raw_text=raw_text)
+        super().__init__(IRNodeType.InductionEquality, parse_info=parse_info, raw_text=raw_text)
         self.steps = steps
 
     def union(self, otherNode):

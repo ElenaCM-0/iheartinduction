@@ -18,10 +18,8 @@ induction_declaration::Induction
 
 ih::InductionHypothesis
     =
-::ChainEquality
-    =
     | lhs:chain_equality {hspace} '=' {hspace} rhs:expression
-    | equality
+    | eq: equality
     ;
 
 equality::Equality
@@ -31,17 +29,9 @@ equality::Equality
 
 induction_identifier::InductionIdentifier
     =
-     '$' (induction_word_identifier | induction_variable_identifier)
+     '$' ('IH-' op:identifier_alone | var:identifier_alone)
     ;
 
-induction_variable_identifier::InductionN
-    =
-     induction_variable:identifier_alone
-    ;
-
-induction_word_identifier::InductionReference
-    = 'IH-' op:identifier_alone
-    ;
 # text_with_n::TextN
 #     =
 #     '$n' textAfter:/[a-zA-Z ]/
