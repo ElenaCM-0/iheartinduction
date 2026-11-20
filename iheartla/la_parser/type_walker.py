@@ -1180,11 +1180,16 @@ class TypeWalker(NodeWalker):
         value_info.ir = ir_node
         return value_info
 
+    def make_binop_info(self, left_info, right_info, type_inference_enum):
+        ret_type, _ = self.type_inference(type_inference_enum, left_info, right_info)
+
+        return NodeInfo(ret_type, symbols=left_info.symbols.union(right_info.symbols), induction_symbols= left_info.induction_symbols.union(right_info.induction_symbols), induction_keywords= left_info.induction_keywords.union(right_info.induction_keywords)), ret_type
+
     def walk_Add(self, node, **kwargs):
         left_info = self.walk(node.left, **kwargs)
         right_info = self.walk(node.right, **kwargs)
-        ret_type, need_cast = self.type_inference(TypeInferenceEnum.INF_ADD, left_info, right_info)
-        ret_info = NodeInfo(ret_type, symbols=left_info.symbols.union(right_info.symbols))
+        ret_info, ret_type = self.make_binop_info(left_info, right_info, TypeInferenceEnum.INF_ADD)
+        
         ir_node = AddNode(left_info.ir, right_info.ir, parse_info=node.parseinfo)
         ir_node.la_type = ret_type
         left_info.ir.set_parent(ir_node)
@@ -1195,8 +1200,8 @@ class TypeWalker(NodeWalker):
     def walk_Subtract(self, node, **kwargs):
         left_info = self.walk(node.left, **kwargs)
         right_info = self.walk(node.right, **kwargs)
-        ret_type, need_cast = self.type_inference(TypeInferenceEnum.INF_SUB, left_info, right_info)
-        ret_info = NodeInfo(ret_type, symbols=left_info.symbols.union(right_info.symbols))
+        ret_info, ret_type = self.make_binop_info(left_info, right_info, TypeInferenceEnum.INF_SUB)
+        
         ir_node = SubNode(left_info.ir, right_info.ir, parse_info=node.parseinfo)
         ir_node.la_type = ret_type
         left_info.ir.set_parent(ir_node)
@@ -1210,8 +1215,9 @@ class TypeWalker(NodeWalker):
                                                    "{} must be used inside if codition".format(node.op))
         left_info = self.walk(node.left, **kwargs)
         right_info = self.walk(node.right, **kwargs)
-        ret_type, need_cast = self.type_inference(TypeInferenceEnum.INF_ADD, left_info, right_info)
-        ret_info = NodeInfo(ret_type, symbols=left_info.symbols.union(right_info.symbols))
+
+        ret_info, ret_type = self.make_binop_info(left_info, right_info, TypeInferenceEnum.INF_ADD)
+        
         ir_node = AddSubNode(left_info.ir, right_info.ir, parse_info=node.parseinfo, op=node.op)
         ir_node.la_type = ret_type
         left_info.ir.set_parent(ir_node)
@@ -1237,7 +1243,8 @@ class TypeWalker(NodeWalker):
             ret_type.symbol = ""
             for sym in sym_set:
                 ret_type.symbol += sym
-        ret_info = NodeInfo(ret_type, symbols=sym_set)
+        
+        ret_info = NodeInfo(ret_type, symbols=sym_set, induction_symbols= left_info.induction_symbols.union(right_info.induction_symbols), induction_keywords= left_info.induction_keywords.union(right_info.induction_keywords))
         ir_node = MulNode(left_info.ir, right_info.ir, parse_info=left_info.ir.parse_info if parse_info is None else parse_info, op=op)
         ir_node.la_type = ret_type
         left_info.ir.set_parent(ir_node)
@@ -1250,8 +1257,8 @@ class TypeWalker(NodeWalker):
     def walk_Divide(self, node, **kwargs):
         left_info = self.walk(node.left, **kwargs)
         right_info = self.walk(node.right, **kwargs)
-        ret_type, need_cast = self.type_inference(TypeInferenceEnum.INF_DIV, left_info, right_info)
-        ret_info = NodeInfo(ret_type, symbols=left_info.symbols.union(right_info.symbols))
+        ret_info, ret_type = self.make_binop_info(left_info, right_info, TypeInferenceEnum.INF_DIV)
+
         op_type = DivOpType.DivOpSlash
         if node.op == '÷':
             op_type = DivOpType.DivOpUnicode
@@ -2529,7 +2536,7 @@ class TypeWalker(NodeWalker):
 
         def induction_walk(val):
             info = self.walk(value)
-            return InductionNodeInfo.create(info, node_type, node.induction_value, {}, ir_node)
+            return NodeInfo.create(info, node_type, node.induction_value, {}, ir_node)
 
 
         node_type = LaVarType(VarTypeEnum.INVALID)
@@ -2583,7 +2590,7 @@ class TypeWalker(NodeWalker):
                                                                                         "Identity matrix must have subscript if used outside block matrix")
                             # assert la_is_inside_matrix(**kwargs),  get_err_msg_info(id0_info.ir.parse_info,
                             #                                                         "I must be used inside matrix if not defined")
-                node_info = NodeInfo(id0_info.la_type, id0, id0_info.symbols, id0_info.ir)
+                node_info = NodeInfo(id0_info.la_type, id0, id0_info.symbols, id0_info.ir, id0_info.induction_symbols, id0_info.induction_keywords)
                 # node_info = NodeInfo(self.symtable[id0], id0, id0_info.symbols)
                 ir_node.id = node_info.ir
         elif node.num:
