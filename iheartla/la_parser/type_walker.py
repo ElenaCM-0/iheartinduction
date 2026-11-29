@@ -2093,8 +2093,6 @@ class TypeWalker(NodeWalker):
             # assert len(node.params) == 1, "Not a function"  # never reach
             # return self.make_mul_info(name_info, self.walk(node.params[0], **kwargs))
 
-<<<<<<< Updated upstream
-=======
     ##!HERE## 
     def walk_Induction(self, node, **kwargs):
         ih_info = self.walk(node.ih)
@@ -2102,18 +2100,18 @@ class TypeWalker(NodeWalker):
         basep_info = self.walk(node.basep)
 
         # Check that the base proof is syntactly correct
-        assert basep_info.induction_symbols == set(),  get_err_msg_info(ih_info.parse_info, "$n shouldn't be in the base case proof")
-        assert basep_info.induction_keywords == set(),  get_err_msg_info(ih_info.parse_info, "The base case proof should not have any keywords")
+        assert basep_info.induction_symbols == set(),  get_err_msg_info(node.parseinfo, "$n shouldn't be in the base case proof")
+        assert basep_info.induction_keywords == set(),  get_err_msg_info(node.parseinfo, "The base case proof should not have any keywords")
     
         step_size_info = self.walk(node.step_size)
         proof_info = self.walk(node.proof)
         # Check that the proof is syntactly correct
-        assert 'n' in proof_info.induction_symbols,  get_err_msg_info(proof_info.parse_info, "$n should be in the induction proof")
-        assert 'h' in proof_info.induction_keywords,  get_err_msg_info(proof_info.parse_info, "The induction proof should have both keywords")
-        assert 'c' in proof_info.induction_keywords,  get_err_msg_info(proof_info.parse_info, "The induction proof should have both keywords")
+        assert 'n' in proof_info.induction_symbols,  get_err_msg_info(node.parseinfo, "$n should be in the induction proof")
+        assert 'h' in proof_info.induction_keywords,  get_err_msg_info(node.parseinfo, "The induction proof should have both keywords")
+        assert 'c' in proof_info.induction_keywords,  get_err_msg_info(node.parseinfo, "The induction proof should have both keywords")
 
         # I store the ir nodes in case the info they have becomes useful (like the type or etc)
-        ir = InductionNode(ih_info.ir, basen_info.ir, basep_info.ir, step_size_info.ir, proof_info.ir, parse_info = node.parse_info, raw_text = node.text)
+        ir = InductionNode(ih_info.ir, basen_info.ir, basep_info.ir, step_size_info.ir, proof_info.ir, parse_info = node.parseinfo, raw_text = node.text)
 
         return NodeInfo(ir)
 
@@ -2128,6 +2126,11 @@ class TypeWalker(NodeWalker):
         return equality_info.copy()
 
     def walk_ChainEquality(self, node, **kwargs):
+        if node.eq:
+            return self.walk(node.eq)
+        
+        # This could walk an equality, control that case
+        # rhs is an expression, not a chain equality
         lhs_info = self.walk(node.lhs)
         rhs_info = self.walk(node.rhs)
 
@@ -2147,7 +2150,7 @@ class TypeWalker(NodeWalker):
         lhs_info = self.walk(node.lhs)
         rhs_info = self.walk(node.rhs)
 
-        ir_node = ChainEqualityNode(steps = [lhs_info.ir, rhs_info.ir], parse_info=node.parse_info, raw_text = node.text) ##!# Qué deberían ser los dos primeros parámetros?
+        ir_node = ChainEqualityNode(steps = [lhs_info.ir, rhs_info.ir], parse_info=node.parseinfo, raw_text = node.text)
         lhs_info.ir.set_parent(ir_node)
         rhs_info.ir.set_parent(ir_node)
 
@@ -2159,9 +2162,9 @@ class TypeWalker(NodeWalker):
 
     def walk_InductionIdentifier(self, node, **kwargs):
         if node.ihop:
-            return NodeInfo(induction_keywords={node.ihop.value}, la_type = ScalarType(is_int = True))
+            return NodeInfo(induction_keywords={node.ihop.value}, la_type = ScalarType(is_int = True), content=node.ihop.value)
         else:
-            return NodeInfo(induction_symbols={node.var.value}, la_type = ScalarType(is_int = True))
+            return NodeInfo(induction_symbols={node.var.value}, la_type = ScalarType(is_int = True), content=node.var.value)
 
     def walk_IfCondition(self, node, **kwargs):
         condition_node = ConditionNode(cond_type=ConditionType.ConditionOr, raw_text=node.text, parse_info=node.parseinfo)
@@ -2554,8 +2557,7 @@ class TypeWalker(NodeWalker):
 
         def induction_walk(val):
             info = self.walk(val)
-            # Do I need an IR node?
-            return NodeInfo.create(info, la_type = info.la_type, content = node.induction_value)
+            return NodeInfo.create_with_induction_info(info, la_type = info.la_type)
 
 
         node_type = LaVarType(VarTypeEnum.INVALID)
@@ -2573,15 +2575,16 @@ class TypeWalker(NodeWalker):
             #!## What type should I return? Scalar type that is an integer, as n always is
             induction = True
             node_info = induction_walk(node.induction_value)
+            value = node_info.content
         else:
             value = node.const
             add_to_used_params(value)
 
         if not induction:
             node_info = NodeInfo(self.get_sym_type(value), value, {value})
-
-
-        ir_node = IdNode(value, parse_info=node.parseinfo)
+            ir_node = IdNode(value, parse_info=node.parseinfo)
+        else:
+            ir_node = InductionIdNode(value, parse_info=node.parseinfo)
 
         node_info.la_type.symbol = value
         ir_node.la_type = node_info.la_type
@@ -2602,7 +2605,7 @@ class TypeWalker(NodeWalker):
             else:
                 id0 = id0_info.ir.get_main_id()
                 if not la_is_if(**kwargs):  # symbols in sum don't need to be defined before todo:modify
-                    if id0 != 'I':  # special case
+                    if id0 != 'I' and id0 != '$':  # special case
                         new_symbol = self.filter_symbol(id0)
                         self.check_sym_existence(new_symbol, get_err_msg_info(id0_info.ir.parse_info,
                                                                                          "Symbol {} is not defined".format(id0)))

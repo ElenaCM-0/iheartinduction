@@ -489,6 +489,9 @@ class IdNode(ExprNode):
         seq_index_node.main_index = self.subs[0]
         return seq_index_node
 
+class InductionIdNode(IdNode):
+    def get_main_id(self):
+        return '$'
 
 class AddNode(ExprNode):
     def __init__(self, left=None, right=None, parse_info=None, raw_text=None):
@@ -1011,27 +1014,14 @@ class InductionNode(IRNode):
         self.step_size = step_size
         self.proof = proof
 
-class InductionHypothesisNode(IRNode):
-    def __init__(self, lhs, rhs, parse_info, raw_text):
-        super().__init__(IRNodeType.InductionHypothesis, parse_info=parse_info, raw_text=raw_text)
-        self.lhs = lhs
-        self.rhs = rhs
-        
-
-class InductionStepNode(IRNode):
-    def __init__(self, expression, parse_info, raw_text):
-        super().__init__(IRNodeType.InductionStep, parse_info=parse_info, raw_text=raw_text)
-        self.expression = ExpressionNode(expression)
-        self.change = None
-
 
 class ChainEqualityNode(IRNode):
     def __init__(self, parse_info, raw_text, steps):
         super().__init__(IRNodeType.InductionEquality, parse_info=parse_info, raw_text=raw_text)
         self.steps = steps
 
-    def union(self, otherNode):
-        return ChainEqualityNode (self.steps + otherNode.steps)
+    def union(self, expressionNode):
+        return ChainEqualityNode(self.parse_info, self.raw_text + expressionNode.raw_text, self.steps + [expressionNode])
 
 class MathFuncType(IntEnum):
     MathFuncInvalid = -1

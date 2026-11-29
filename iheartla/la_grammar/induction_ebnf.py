@@ -18,6 +18,11 @@ induction_declaration::Induction
 
 ih::InductionHypothesis
     =
+    eq:equality
+    ;
+
+chain_equality::ChainEquality
+    =
     | lhs:chain_equality {hspace} '=' {hspace} rhs:expression
     | eq: equality
     ;
