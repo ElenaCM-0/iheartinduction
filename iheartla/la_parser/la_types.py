@@ -25,7 +25,7 @@ class LaVarType(object):
         super().__init__()
         self.var_type = var_type
         self.desc = desc   # only parameters need description
-        self.element_type = element_type
+        self.element_type = element_type # For things like sequences, the types of elements in the sequence
         self.symbol = symbol
         self.index_type = index_type
         self.dynamic = dynamic  # related to type inference, no need to check if True
@@ -298,13 +298,21 @@ class SummationAttrs(object):
 
 
 class NodeInfo(object):
-    def __init__(self, la_type=None, content=None, symbols=None, ir=None):
+    def __init__(self, la_type=None, content=None, symbols=None, ir=None, induction_symbols = None, induction_keywords = None):
         super().__init__()
         self.la_type = la_type
         self.content = content
         self.symbols = symbols or set()  # symbols covered by the node
         self.ir = ir
+        self.induction_symbols = induction_symbols or set()
+        self.induction_keywords = induction_keywords or set()
 
+    @staticmethod
+    def create_with_induction_info(induction_info, la_type=None, content=None, symbols=None, ir=None):
+        return NodeInfo(la_type=la_type, content=content, symbols=symbols, ir=ir, induction_symbols=induction_info.induction_symbols, induction_keywords= induction_info.induction_keywords)
+
+    def combine(self, other):
+        return NodeInfo(symbols=self.symbols.union(other.symbols), induction_symbols= self.induction_symbols.union(other.induction_symbols), induction_keywords= self.induction_keywords.union(other.induction_keywords))
 
 class CodeNodeInfo(object):
     def __init__(self, content=None, pre_list=None):

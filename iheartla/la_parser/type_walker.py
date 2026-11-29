@@ -296,15 +296,6 @@ class TypeWalker(NodeWalker):
         for key, paramData in self.opt_dict.items():
             paramData.symtable.update(self.main_param.symtable)
 
-    def filter_symbol(self, symbol):
-        if '`' in symbol:
-            new_symbol = symbol.replace('`', '')
-            if not self.pattern.fullmatch(new_symbol) or is_keyword(new_symbol):
-                new_symbol = symbol
-        else:
-            new_symbol = symbol
-        return new_symbol
-
     def gen_json_content(self):
         new_lhs_list = copy.deepcopy(self.lhs_list)
         # generated ret sym is not supposed to be used in glossary
@@ -1189,11 +1180,18 @@ class TypeWalker(NodeWalker):
         value_info.ir = ir_node
         return value_info
 
+    def make_binop_info(self, left_info, right_info, type_inference_enum):
+        ret_type, _ = self.type_inference(type_inference_enum, left_info, right_info)
+        node_info = left_info.combine(right_info)
+        node_info.la_type = ret_type
+
+        return node_info, ret_type
+
     def walk_Add(self, node, **kwargs):
         left_info = self.walk(node.left, **kwargs)
         right_info = self.walk(node.right, **kwargs)
-        ret_type, need_cast = self.type_inference(TypeInferenceEnum.INF_ADD, left_info, right_info)
-        ret_info = NodeInfo(ret_type, symbols=left_info.symbols.union(right_info.symbols))
+        ret_info, ret_type = self.make_binop_info(left_info, right_info, TypeInferenceEnum.INF_ADD)
+        
         ir_node = AddNode(left_info.ir, right_info.ir, parse_info=node.parseinfo)
         ir_node.la_type = ret_type
         left_info.ir.set_parent(ir_node)
@@ -1204,8 +1202,8 @@ class TypeWalker(NodeWalker):
     def walk_Subtract(self, node, **kwargs):
         left_info = self.walk(node.left, **kwargs)
         right_info = self.walk(node.right, **kwargs)
-        ret_type, need_cast = self.type_inference(TypeInferenceEnum.INF_SUB, left_info, right_info)
-        ret_info = NodeInfo(ret_type, symbols=left_info.symbols.union(right_info.symbols))
+        ret_info, ret_type = self.make_binop_info(left_info, right_info, TypeInferenceEnum.INF_SUB)
+        
         ir_node = SubNode(left_info.ir, right_info.ir, parse_info=node.parseinfo)
         ir_node.la_type = ret_type
         left_info.ir.set_parent(ir_node)
@@ -1219,8 +1217,9 @@ class TypeWalker(NodeWalker):
                                                    "{} must be used inside if codition".format(node.op))
         left_info = self.walk(node.left, **kwargs)
         right_info = self.walk(node.right, **kwargs)
-        ret_type, need_cast = self.type_inference(TypeInferenceEnum.INF_ADD, left_info, right_info)
-        ret_info = NodeInfo(ret_type, symbols=left_info.symbols.union(right_info.symbols))
+
+        ret_info, ret_type = self.make_binop_info(left_info, right_info, TypeInferenceEnum.INF_ADD)
+        
         ir_node = AddSubNode(left_info.ir, right_info.ir, parse_info=node.parseinfo, op=node.op)
         ir_node.la_type = ret_type
         left_info.ir.set_parent(ir_node)
@@ -1246,7 +1245,8 @@ class TypeWalker(NodeWalker):
             ret_type.symbol = ""
             for sym in sym_set:
                 ret_type.symbol += sym
-        ret_info = NodeInfo(ret_type, symbols=sym_set)
+        
+        ret_info = NodeInfo(ret_type, symbols=sym_set, induction_symbols= left_info.induction_symbols.union(right_info.induction_symbols), induction_keywords= left_info.induction_keywords.union(right_info.induction_keywords))
         ir_node = MulNode(left_info.ir, right_info.ir, parse_info=left_info.ir.parse_info if parse_info is None else parse_info, op=op)
         ir_node.la_type = ret_type
         left_info.ir.set_parent(ir_node)
@@ -1259,8 +1259,8 @@ class TypeWalker(NodeWalker):
     def walk_Divide(self, node, **kwargs):
         left_info = self.walk(node.left, **kwargs)
         right_info = self.walk(node.right, **kwargs)
-        ret_type, need_cast = self.type_inference(TypeInferenceEnum.INF_DIV, left_info, right_info)
-        ret_info = NodeInfo(ret_type, symbols=left_info.symbols.union(right_info.symbols))
+        ret_info, ret_type = self.make_binop_info(left_info, right_info, TypeInferenceEnum.INF_DIV)
+
         op_type = DivOpType.DivOpSlash
         if node.op == '÷':
             op_type = DivOpType.DivOpUnicode
@@ -2093,6 +2093,75 @@ class TypeWalker(NodeWalker):
             # assert len(node.params) == 1, "Not a function"  # never reach
             # return self.make_mul_info(name_info, self.walk(node.params[0], **kwargs))
 
+    ##!HERE## 
+    def walk_Induction(self, node, **kwargs):
+        ih_info = self.walk(node.ih)
+        basen_info = self.walk(node.basen)
+        basep_info = self.walk(node.basep)
+
+        # Check that the base proof is syntactly correct
+        assert basep_info.induction_symbols == set(),  get_err_msg_info(ih_info.parse_info, "$n shouldn't be in the base case proof")
+        assert basep_info.induction_keywords == set(),  get_err_msg_info(ih_info.parse_info, "The base case proof should not have any keywords")
+    
+        step_size_info = self.walk(node.step_size)
+        proof_info = self.walk(node.proof)
+        # Check that the proof is syntactly correct
+        assert 'n' in proof_info.induction_symbols,  get_err_msg_info(proof_info.parse_info, "$n should be in the induction proof")
+        assert 'h' in proof_info.induction_keywords,  get_err_msg_info(proof_info.parse_info, "The induction proof should have both keywords")
+        assert 'c' in proof_info.induction_keywords,  get_err_msg_info(proof_info.parse_info, "The induction proof should have both keywords")
+
+        # I store the ir nodes in case the info they have becomes useful (like the type or etc)
+        ir = InductionNode(ih_info.ir, basen_info.ir, basep_info.ir, step_size_info.ir, proof_info.ir)
+
+        return NodeInfo(ir)
+
+    def walk_InductionHypothesis(self, node, **kwargs):
+        equality_info = self.walk(node.eq)
+
+        # Check that the equality contains $n in at least one side
+        assert 'n' in equality_info.induction_symbols, get_err_msg_info(equality_info.parse_info, "No $n in the induction hypothesis")
+
+        assert equality_info.induction_keywords == set(), get_err_msg_info(equality_info.parse_info, "The induction hypothesis cannot contain keywords")
+
+        return equality_info.copy()
+
+    def walk_ChainEquality(self, node, **kwargs):
+        lhs_info = self.walk(node.lhs)
+        rhs_info = self.walk(node.rhs)
+
+        ir_node = lhs_info.ir.union(rhs_info.ir)
+        lhs_info.ir.set_parent(ir_node)
+        rhs_info.ir.set_parent(ir_node)
+
+        ##!# Poner bien el tipo y comprobar los parámetros
+        node_info = lhs_info.combine(rhs_info)
+        node_info.la_type = lhs_info.la_type
+        node_info.ir = ir_node
+
+        return node_info
+
+
+    def walk_Equality(self, node, **kwargs):
+        lhs_info = self.walk(node.lhs)
+        rhs_info = self.walk(node.rhs)
+
+        # Settear un tipo que tenga sentido
+        ir_node = ChainEqualityNode(None, None, [lhs_info.ir, rhs_info.ir]) ##!# Qué deberían ser los dos primeros parámetros?
+        lhs_info.ir.set_parent(ir_node)
+        rhs_info.ir.set_parent(ir_node)
+
+        node_info = lhs_info.combine(rhs_info)
+        node_info.la_type = lhs_info.la_type
+        node_info.ir = ir_node
+
+        return node_info
+
+    def walk_InductionIdentifier(self, node, **kwargs):
+        if node.ihop:
+            return NodeInfo(induction_keywords={node.ihop.value}, la_type = ScalarType(is_int = True))
+        else:
+            return NodeInfo(induction_symbols={node.var.value}, la_type = ScalarType(is_int = True))
+
     def walk_IfCondition(self, node, **kwargs):
         condition_node = ConditionNode(cond_type=ConditionType.ConditionOr, raw_text=node.text, parse_info=node.parseinfo)
         if node.single:
@@ -2476,27 +2545,50 @@ class TypeWalker(NodeWalker):
         return node_info
 
     def walk_IdentifierAlone(self, node, **kwargs):
+        def add_to_used_params(val):
+            if self.local_func_parsing and value in self.parameters and value not in self.used_params:
+                self.used_params.append(value)
+            if self.visiting_opt and value in self.parameters and value not in self.used_params:
+                self.used_params.append(value)
+
+        def induction_walk(val):
+            info = self.walk(val)
+            # Do I need an IR node?
+            return NodeInfo.create(info, la_type = info.la_type, content = node.induction_value)
+
+
         node_type = LaVarType(VarTypeEnum.INVALID)
+        induction = False
         if node.value:
             value = node.value
+            add_to_used_params(value)
         elif node.id:
-            value = '`' + node.id + '`'
+            if not self.pattern.fullmatch(node.id) or is_keyword(node.id):
+                value = node.id
+            else:
+                value = '`' + node.id + '`'
+            add_to_used_params(value)
+        elif node.induction_value:
+            #!## What type should I return? Scalar type that is an integer, as n always is
+            induction = True
+            node_info = induction_walk(node.induction_value)
         else:
             value = node.const
-        value = self.filter_symbol(value)
-        #
+            add_to_used_params(value)
+
+        if not induction:
+            node_info = NodeInfo(self.get_sym_type(value), value, {value})
+
+
         ir_node = IdNode(value, parse_info=node.parseinfo)
-        if self.local_func_parsing and value in self.parameters and value not in self.used_params:
-            self.used_params.append(value)
-        if self.visiting_opt and value in self.parameters and value not in self.used_params:
-            self.used_params.append(value)
-        node_type = self.get_sym_type(value)
-        # if value in self.symtable:
-        #     node_type = self.symtable[value]
-        node_type.symbol = value
-        ir_node.la_type = node_type
-        node_info = NodeInfo(node_type, value, {value}, ir_node)
+
+        node_info.la_type.symbol = value
+        ir_node.la_type = node_info.la_type
+
+        node_info.ir = ir_node
+        
         return node_info
+        
 
     def walk_Factor(self, node, **kwargs):
         node_info = None
@@ -2522,7 +2614,7 @@ class TypeWalker(NodeWalker):
                                                                                         "Identity matrix must have subscript if used outside block matrix")
                             # assert la_is_inside_matrix(**kwargs),  get_err_msg_info(id0_info.ir.parse_info,
                             #                                                         "I must be used inside matrix if not defined")
-                node_info = NodeInfo(id0_info.la_type, id0, id0_info.symbols, id0_info.ir)
+                node_info = NodeInfo(id0_info.la_type, id0, id0_info.symbols, id0_info.ir, id0_info.induction_symbols, id0_info.induction_keywords)
                 # node_info = NodeInfo(self.symtable[id0], id0, id0_info.symbols)
                 ir_node.id = node_info.ir
         elif node.num:
@@ -3197,7 +3289,7 @@ class TypeWalker(NodeWalker):
         ret_type = ScalarType(is_int=True)
         ret_info = NodeInfo(ret_type, symbols=left_info.symbols.union(right_info.symbols))
         op_type = DivOpType.DivOpSlash
-        if node.op == '÷':
+        if node.op and node.op == '÷':
             op_type = DivOpType.DivOpUnicode
         ir_node = DivNode(left_info.ir, right_info.ir, parse_info=node.parseinfo, op=op_type)
         ir_node.la_type = ret_type

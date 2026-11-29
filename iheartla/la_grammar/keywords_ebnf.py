@@ -1,3 +1,4 @@
+##!HERE## Add keyword
 KEYWORDS = r"""
 BUILTIN_KEYWORDS
     =
@@ -27,6 +28,7 @@ BUILTIN_KEYWORDS
     | INITIAL
     | AND
     | OR
+    | PROOF
     ;
 
 TRACE = /trace/;
@@ -85,4 +87,5 @@ WITH = /with/;
 INITIAL = /initial/;
 AND = /and/;
 OR = /or/;
+PROOF = /Proof/;
 """
