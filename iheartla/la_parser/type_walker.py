@@ -2093,6 +2093,8 @@ class TypeWalker(NodeWalker):
             # assert len(node.params) == 1, "Not a function"  # never reach
             # return self.make_mul_info(name_info, self.walk(node.params[0], **kwargs))
 
+<<<<<<< Updated upstream
+=======
     ##!HERE## 
     def walk_Induction(self, node, **kwargs):
         ih_info = self.walk(node.ih)
@@ -2111,7 +2113,7 @@ class TypeWalker(NodeWalker):
         assert 'c' in proof_info.induction_keywords,  get_err_msg_info(proof_info.parse_info, "The induction proof should have both keywords")
 
         # I store the ir nodes in case the info they have becomes useful (like the type or etc)
-        ir = InductionNode(ih_info.ir, basen_info.ir, basep_info.ir, step_size_info.ir, proof_info.ir)
+        ir = InductionNode(ih_info.ir, basen_info.ir, basep_info.ir, step_size_info.ir, proof_info.ir, parse_info = node.parse_info, raw_text = node.text)
 
         return NodeInfo(ir)
 
@@ -2145,8 +2147,7 @@ class TypeWalker(NodeWalker):
         lhs_info = self.walk(node.lhs)
         rhs_info = self.walk(node.rhs)
 
-        # Settear un tipo que tenga sentido
-        ir_node = ChainEqualityNode(None, None, [lhs_info.ir, rhs_info.ir]) ##!# Qué deberían ser los dos primeros parámetros?
+        ir_node = ChainEqualityNode(steps = [lhs_info.ir, rhs_info.ir], parse_info=node.parse_info, raw_text = node.text) ##!# Qué deberían ser los dos primeros parámetros?
         lhs_info.ir.set_parent(ir_node)
         rhs_info.ir.set_parent(ir_node)
 
