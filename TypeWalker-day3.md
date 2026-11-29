@@ -194,62 +194,6 @@ How does the function get_sym_type in line 465 of the file @iheartla/la_parser/t
 
 ## Assistant
 
-**Tool: bash**
-
----
-
-## Assistant
-
-**Tool: bash**
-
-**Tool: bash**
-
----
-
-## Assistant
-
-**Tool: bash**
-
----
-
-## Assistant
-
-**Tool: bash**
-
----
-
-## Assistant
-
-**Tool: bash**
-
----
-
-## Assistant
-
-**Tool: bash**
-
----
-
-## Assistant
-
-**Tool: bash**
-
----
-
-## Assistant
-
-**Tool: bash**
-
----
-
-## Assistant
-
-**Tool: bash**
-
----
-
-## Assistant
-
 `get_sym_type` (`type_walker.py:465-480`) is a **lookup only**, not inference or registration:
 
 ```python

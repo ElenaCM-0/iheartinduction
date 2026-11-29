@@ -1182,8 +1182,10 @@ class TypeWalker(NodeWalker):
 
     def make_binop_info(self, left_info, right_info, type_inference_enum):
         ret_type, _ = self.type_inference(type_inference_enum, left_info, right_info)
+        node_info = left_info.combine(right_info)
+        node_info.la_type = ret_type
 
-        return NodeInfo(ret_type, symbols=left_info.symbols.union(right_info.symbols), induction_symbols= left_info.induction_symbols.union(right_info.induction_symbols), induction_keywords= left_info.induction_keywords.union(right_info.induction_keywords)), ret_type
+        return node_info, ret_type
 
     def walk_Add(self, node, **kwargs):
         left_info = self.walk(node.left, **kwargs)
@@ -2093,21 +2095,33 @@ class TypeWalker(NodeWalker):
 
     ##!HERE## 
     def walk_Induction(self, node, **kwargs):
-        # ih
-        # basen
-        # basep
-        # step_size
-        # proof
-        pass
+        ih_info = self.walk(node.ih)
+        basen_info = self.walk(node.basen)
+        basep_info = self.walk(node.basep)
+
+        # Check that the base proof is syntactly correct
+        assert basep_info.induction_symbols == set(),  get_err_msg_info(ih_info.parse_info, "$n shouldn't be in the base case proof")
+        assert basep_info.induction_keywords == set(),  get_err_msg_info(ih_info.parse_info, "The base case proof should not have any keywords")
+    
+        step_size_info = self.walk(node.step_size)
+        proof_info = self.walk(node.proof)
+        # Check that the proof is syntactly correct
+        assert 'n' in proof_info.induction_symbols,  get_err_msg_info(proof_info.parse_info, "$n should be in the induction proof")
+        assert 'h' in proof_info.induction_keywords,  get_err_msg_info(proof_info.parse_info, "The induction proof should have both keywords")
+        assert 'c' in proof_info.induction_keywords,  get_err_msg_info(proof_info.parse_info, "The induction proof should have both keywords")
+
+        # I store the ir nodes in case the info they have becomes useful (like the type or etc)
+        ir = InductionNode(ih_info.ir, basen_info.ir, basep_info.ir, step_size_info.ir, proof_info.ir)
+
+        return NodeInfo(ir)
 
     def walk_InductionHypothesis(self, node, **kwargs):
         equality_info = self.walk(node.eq)
 
         # Check that the equality contains $n in at least one side
+        assert 'n' in equality_info.induction_symbols, get_err_msg_info(equality_info.parse_info, "No $n in the induction hypothesis")
 
-
-
-        ##!# This is wrong, figure out why
+        assert equality_info.induction_keywords == set(), get_err_msg_info(equality_info.parse_info, "The induction hypothesis cannot contain keywords")
 
         return equality_info.copy()
 
@@ -2120,7 +2134,9 @@ class TypeWalker(NodeWalker):
         rhs_info.ir.set_parent(ir_node)
 
         ##!# Poner bien el tipo y comprobar los parámetros
-        node_info = NodeInfo(la_type=lhs_info.la_type, symbols = lhs_info.symbols.union(rhs_info.symbols), ir = ir_node)
+        node_info = lhs_info.combine(rhs_info)
+        node_info.la_type = lhs_info.la_type
+        node_info.ir = ir_node
 
         return node_info
 
@@ -2129,21 +2145,22 @@ class TypeWalker(NodeWalker):
         lhs_info = self.walk(node.lhs)
         rhs_info = self.walk(node.rhs)
 
-        # Settear un tipo que tenga sentid
+        # Settear un tipo que tenga sentido
         ir_node = ChainEqualityNode(None, None, [lhs_info.ir, rhs_info.ir]) ##!# Qué deberían ser los dos primeros parámetros?
         lhs_info.ir.set_parent(ir_node)
         rhs_info.ir.set_parent(ir_node)
 
-        ##!# Poner bien el tipo y comprobar los parámetros
-        node_info = NodeInfo(la_type=lhs_info.la_type, symbols = lhs_info.symbols.union(rhs_info.symbols), ir = ir_node)
+        node_info = lhs_info.combine(rhs_info)
+        node_info.la_type = lhs_info.la_type
+        node_info.ir = ir_node
 
         return node_info
 
     def walk_InductionIdentifier(self, node, **kwargs):
-        if node.var:
-            return InductionNodeInfo(induction_symbols={node.var.value}, la_type = )
+        if node.ihop:
+            return NodeInfo(induction_keywords={node.ihop.value}, la_type = ScalarType(is_int = True))
         else:
-            return InductionNodeInfo(induction_keywords={node.op.value})
+            return NodeInfo(induction_symbols={node.var.value}, la_type = ScalarType(is_int = True))
 
     def walk_IfCondition(self, node, **kwargs):
         condition_node = ConditionNode(cond_type=ConditionType.ConditionOr, raw_text=node.text, parse_info=node.parseinfo)
@@ -2535,8 +2552,9 @@ class TypeWalker(NodeWalker):
                 self.used_params.append(value)
 
         def induction_walk(val):
-            info = self.walk(value)
-            return NodeInfo.create(info, node_type, node.induction_value, {}, ir_node)
+            info = self.walk(val)
+            # Do I need an IR node?
+            return NodeInfo.create(info, la_type = info.la_type, content = node.induction_value)
 
 
         node_type = LaVarType(VarTypeEnum.INVALID)
@@ -2551,19 +2569,25 @@ class TypeWalker(NodeWalker):
                 value = '`' + node.id + '`'
             add_to_used_params(value)
         elif node.induction_value:
-            return induction_walk(node.induction_value)
+            #!## What type should I return? Scalar type that is an integer, as n always is
+            induction = True
+            node_info = induction_walk(node.induction_value)
         else:
             value = node.const
             add_to_used_params(value)
 
+        if not induction:
+            node_info = NodeInfo(self.get_sym_type(value), value, {value})
+
+
         ir_node = IdNode(value, parse_info=node.parseinfo)
 
-        node_type = self.get_sym_type(value)
+        node_info.la_type.symbol = value
+        ir_node.la_type = node_info.la_type
 
-        node_type.symbol = value
-        ir_node.la_type = node_type
+        node_info.ir = ir_node
         
-        return NodeInfo(node_type, value, {value}, ir_node)
+        return node_info
         
 
     def walk_Factor(self, node, **kwargs):

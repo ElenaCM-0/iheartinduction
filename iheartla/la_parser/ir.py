@@ -1003,10 +1003,11 @@ class DerivativeNode(ExprNode):
 
 ##!HERE##
 class InductionNode(IRNode):
-    def __init__(self, ih, basen: int, step_size: int, proof, parse_info, raw_text):
+    def __init__(self, ih, basen, baseproof, step_size, proof, parse_info, raw_text):
         super().__init__(IRNodeType.Induction, parse_info=parse_info, raw_text=raw_text)
         self.ih = ih
         self.basen = basen
+        self.basep = baseproof
         self.step_size = step_size
         self.proof = proof
 

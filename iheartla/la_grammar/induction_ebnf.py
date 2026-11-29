@@ -29,7 +29,7 @@ equality::Equality
 
 induction_identifier::InductionIdentifier
     =
-     '$' ('IH-' op:identifier_alone | var:identifier_alone)
+     '$' ('IH-' ihop:identifier_alone | var:identifier_alone)
     ;
 
 # text_with_n::TextN
