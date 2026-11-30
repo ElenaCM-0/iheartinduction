@@ -419,20 +419,6 @@ Copying does not work with opencode. That is, when I select part of your answer 
 
 ## Assistant
 
-**Tool: webfetch**
-
-**Tool: websearch**
-
----
-
-## Assistant
-
-**Tool: bash**
-
----
-
-## Assistant
-
 This is an opencode TUI bug, not something in this repo. On your machine:
 
 - Session is **Wayland**
@@ -454,76 +440,6 @@ This is tracked upstream: https://github.com/anomalyco/opencode/issues/41470 —
 ## User
 
 What is the symbols variable for the NodeInfo used for? What should it contain?
-
----
-
-## Assistant
-
-**Tool: bash**
-
-**Tool: bash**
-
----
-
-## Assistant
-
-**Tool: bash**
-
-**Tool: bash**
-
----
-
-## Assistant
-
-**Tool: bash**
-
-**Tool: bash**
-
----
-
-## Assistant
-
-**Tool: bash**
-
-**Tool: bash**
-
----
-
-## Assistant
-
-**Tool: bash**
-
----
-
-## Assistant
-
-**Tool: bash**
-
-**Tool: bash**
-
----
-
-## Assistant
-
-**Tool: bash**
-
----
-
-## Assistant
-
-**Tool: bash**
-
----
-
-## Assistant
-
-**Tool: bash**
-
----
-
-## Assistant
-
-**Tool: bash**
 
 ---
 

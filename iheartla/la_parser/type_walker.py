@@ -665,6 +665,7 @@ class TypeWalker(NodeWalker):
 
     def gen_block_node(self, stat_list, index_list, ir_node, **kwargs):
         block_node = BlockNode()
+        NON_VALUE_STMTS = ('LocalFunc', 'MultiCondExpr', 'Induction')
         if self.def_use_mode:
             new_list = []
             order_list = [-1] * len(stat_list)  # visited order for all statment
@@ -684,7 +685,7 @@ class TypeWalker(NodeWalker):
                                 # last statment
                                 if type(cur_stat).__name__ == 'Assignment':
                                     kwargs[SET_RET_SYMBOL] = True
-                                elif type(cur_stat).__name__ != 'LocalFunc' and type(cur_stat).__name__ != 'MultiCondExpr':
+                                elif type(cur_stat).__name__ not in NON_VALUE_STMTS:
                                     # new symbol for return value
                                     self.ret_symbol = "ret"
                                     update_ret_type = True
@@ -718,7 +719,7 @@ class TypeWalker(NodeWalker):
                 if index == len(stat_list) - 1:
                     if type(stat_list[index]).__name__ == 'Assignment':
                         kwargs[SET_RET_SYMBOL] = True
-                    elif type(stat_list[index]).__name__ != 'LocalFunc' and type(stat_list[index]).__name__ != 'MultiCondExpr':
+                    elif type(stat_list[index]).__name__ not in NON_VALUE_STMTS:
                         # new symbol for return value
                         self.ret_symbol = "ret"
                         update_ret_type = True
