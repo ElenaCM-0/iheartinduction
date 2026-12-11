@@ -643,7 +643,7 @@ class CodeGenEigen(CodeGen):
             name_convention = {}
             for var in node.symbols:
                 if self.contain_subscript(var):
-                    var_ids = self.get_all_ids(var)
+                    var_ids = self.get_id_and_subs(var)
                     var_subs = var_ids[1]
                     for var_sub in var_subs:
                         if sub == var_sub:
@@ -1370,7 +1370,7 @@ class CodeGenEigen(CodeGen):
                 right_exp = ""
                 # y_i = stat
                 if node.left[cur_index].contain_subscript():
-                    left_ids = node.left[cur_index].get_all_ids()
+                    left_ids = node.left[cur_index].get_id_and_subs()
                     left_subs = left_ids[1]
                     if len(left_subs) == 2:  # matrix only
                         sequence = left_ids[0]  # y left_subs[0]
@@ -1431,7 +1431,7 @@ class CodeGenEigen(CodeGen):
                         else:
                             for right_var in type_info.symbols:
                                 if sub_strs in right_var:
-                                    var_ids = self.get_all_ids(right_var)
+                                    var_ids = self.get_id_and_subs(right_var)
                                     right_info.content = right_info.content.replace(right_var, "{}({}, {})".format(var_ids[0],
                                                                                                                    var_ids[1][
                                                                                                                        0],
@@ -1465,7 +1465,7 @@ class CodeGenEigen(CodeGen):
                         # replace sequence
                         for right_var in type_info.symbols:
                             if self.contain_subscript(right_var):
-                                var_ids = self.get_all_ids(right_var)
+                                var_ids = self.get_id_and_subs(right_var)
                                 right_info.content = right_info.content.replace(right_var,
                                                                                 "{}.at({})".format(var_ids[0], var_ids[1][0]))
 

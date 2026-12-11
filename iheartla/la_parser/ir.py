@@ -44,6 +44,7 @@ class IRNodeType(Enum):
     Div = 203
     AddSub = 204
     Summation = 205
+    SummationNoSubs = 223
     Norm = 206
     Transpose = 207
     Power = 208
@@ -465,7 +466,7 @@ class IdNode(ExprNode):
             return False
         return len(self.subs) > 0
 
-    def get_all_ids(self):
+    def get_id_and_subs(self):
         return [self.main_id, self.subs]
 
     def get_main_id(self):
@@ -869,7 +870,7 @@ class MatrixIndexNode(IndexNode):
     def contain_subscript(self):
         return True
 
-    def get_all_ids(self):
+    def get_id_and_subs(self):
         return [self.main.get_main_id(), [self.row_index.get_main_id(), self.col_index.get_main_id()]]
 
     def get_main_id(self):
@@ -902,7 +903,7 @@ class VectorIndexNode(IndexNode):
     def contain_subscript(self):
         return True
 
-    def get_all_ids(self):
+    def get_id_and_subs(self):
         return [self.main.get_main_id(), [self.row_index.get_main_id()]]
 
     def get_main_id(self):
@@ -926,7 +927,7 @@ class SequenceIndexNode(IndexNode):
     def contain_subscript(self):
         return True
 
-    def get_all_ids(self):
+    def get_id_and_subs(self):
         if self.row_index:
             return [self.main.get_main_id(), [self.main_index.get_main_id(), self.row_index.get_main_id(), self.col_index.get_main_id()]]
         else:
@@ -1005,6 +1006,12 @@ class DerivativeNode(ExprNode):
 
 
 ##!HERE##
+class SummationNoSubsNode(IRNode):
+    def __init__(self, cond, sum_expr, parse_info, raw_text):
+        super().__init__(IRNodeType.SummationNoSubs, parse_info=parse_info, raw_text=raw_text)
+        self.cond = cond
+        self.sum_expr = sum_expr
+
 class InductionNode(IRNode):
     def __init__(self, ih, basen, baseproof, step_size, proof, parse_info, raw_text):
         super().__init__(IRNodeType.Induction, parse_info=parse_info, raw_text=raw_text)

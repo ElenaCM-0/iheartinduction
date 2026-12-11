@@ -718,7 +718,7 @@ class IRVisitor(object):
         res = content
         ids_list = list(self.symtable.keys()) + list(self.tmp_symtable.keys())
         for ids in self.get_cur_param_data().ids_dict.keys():
-            all_ids = self.get_all_ids(ids)
+            all_ids = self.get_id_and_subs(ids)
             # these can contain asterisks from vector/matrix slicing 
             ids_list += all_ids[1]
         for key, func_data in self.func_data_dict.items():
@@ -753,14 +753,12 @@ class IRVisitor(object):
             return self.get_cur_param_data().ids_dict[identifier].contain_subscript()
         return False
 
-    def get_all_ids(self, identifier):
+    def get_id_and_subs(self, identifier):
         if identifier in self.get_cur_param_data().ids_dict:
-            return self.get_cur_param_data().ids_dict[identifier].get_all_ids()
+            return self.get_cur_param_data().ids_dict[identifier].get_id_and_subs()
         res = identifier.split('_')
-        subs = []
-        for index in range(len(res[1])):
-            subs.append(res[1][index])
-        return [res[0], subs]
+
+        return [res[0], res[1][:]]
 
     def get_result_type(self):
         # return self.func_name + "ResultType"
@@ -770,6 +768,6 @@ class IRVisitor(object):
         if identifier in self.get_cur_param_data().ids_dict:
             return self.get_cur_param_data().ids_dict[identifier].get_main_id()
         if self.contain_subscript(identifier):
-            ret = self.get_all_ids(identifier)
+            ret = self.get_id_and_subs(identifier)
             return ret[0]
         return identifier

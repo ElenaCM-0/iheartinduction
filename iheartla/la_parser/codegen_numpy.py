@@ -547,23 +547,26 @@ class CodeGenNumpy(CodeGen):
 
     def visit_summation(self, node, **kwargs):
         target_var = []
-        # sub = self.visit(node.id).content
+        
         def set_name_conventions(sub):
             # name convention
             name_convention = {}
             for var in node.symbols:
-                if self.contain_subscript(var):
-                    var_ids = self.get_all_ids(var)
-                    var_subs = var_ids[1]
-                    for var_sub in var_subs:
-                        if sub == var_sub:
-                            target_var.append(var_ids[0])
-                    if len(var_ids[1]) > 1:  # matrix
-                        name_convention[var] = "{}[{}][{}]".format(var_ids[0], var_ids[1][0], var_ids[1][1])
-                    else:
-                        name_convention[var] = "{}[{}]".format(var_ids[0], var_ids[1][0])
-            self.add_name_conventions(name_convention)
+                if not self.contain_subscript(var): #!## Trata var como un id, pero no casca si no lo es
+                                                #!## Mira si el id tiene subscript usando la función del nodo
+                    continue
+                var_ids = self.get_id_and_subs(var) #!## Devuelve una lista donde el primer elemento es el id y el segundo lo que tenga en el subscript
+                var_subs = var_ids[1]
+                for var_sub in var_subs:
+                    if sub == var_sub:
+                        target_var.append(var_ids[0])
+                if len(var_subs) > 1:  # matrix
+                    name_convention[var] = "{}[{}][{}]".format(var_ids[0], var_ids[1][0], var_ids[1][1])
+                else:
+                    name_convention[var] = "{}[{}]".format(var_ids[0], var_ids[1][0])
+            self.add_name_conventions(name_convention) #!## Add name conventions to class dict (and some checks). Just a verbose self.name_conventions.update(name_convention)
             return name_convention
+        
         if node.enum_list:
             name_convention = {}
             for sub in node.enum_list:
@@ -571,6 +574,7 @@ class CodeGenNumpy(CodeGen):
         else:
             sub = self.visit(node.id).content
             name_convention = set_name_conventions(sub)
+        
         for sym, subs in node.sym_dict.items():
             target_var.append(sym)
         # try to first use dim of parameters
@@ -859,7 +863,7 @@ class CodeGenNumpy(CodeGen):
             pre_list.append("    {} = scipy.sparse.coo_matrix(({}, np.asarray({}).T), shape=({}, {}))\n".format(cur_m_id, value_var, index_var, self.get_sym_type(cur_m_id).rows,
                                                           self.get_sym_type(cur_m_id).cols))
         elif op_type == '+=':
-            # left_ids = self.get_all_ids(lhs)
+            # left_ids = self.get_id_and_subs(lhs)
             # left_subs = left_ids[1]
             pre_list.append(
                 "    {} = scipy.sparse.coo_matrix(({}+self.{}.data.tolist(), np.hstack((np.asarray({}).T, np.asarray((self.{}.row, self.{}.col))))), shape=({}, {}))\n".format(cur_m_id, value_var, cur_m_id,
@@ -1217,7 +1221,7 @@ class CodeGenNumpy(CodeGen):
                 #     content += "".join(right_info.pre_list)
                 # y_i = stat
                 if node.left[cur_index].contain_subscript():
-                    left_ids = node.left[cur_index].get_all_ids()
+                    left_ids = node.left[cur_index].get_id_and_subs()
                     left_subs = left_ids[1]
                     if len(left_subs) == 2: # matrix only
                         sequence = left_ids[0]  # y left_subs[0]
@@ -1258,7 +1262,7 @@ class CodeGenNumpy(CodeGen):
                         else:
                             for right_var in type_info.symbols:
                                 if sub_strs in right_var:
-                                    var_ids = self.get_all_ids(right_var)
+                                    var_ids = self.get_id_and_subs(right_var)
                                     right_info.content = right_info.content.replace(right_var, "{}[{}][{}]".format(var_ids[0], var_ids[1][0], var_ids[1][1]))
                             right_exp += "    self.{}[{}-1][{}-1] = {}".format(self.get_main_id(left_id), left_subs[0], left_subs[1], right_info.content)
                             if self.get_sym_type(sequence).is_matrix():
@@ -1279,7 +1283,7 @@ class CodeGenNumpy(CodeGen):
                         # replace sequence
                         for right_var in type_info.symbols:
                             if self.contain_subscript(right_var):
-                                var_ids = self.get_all_ids(right_var)
+                                var_ids = self.get_id_and_subs(right_var)
                                 right_info.content = right_info.content.replace(right_var, "{}[{}]".format(var_ids[0], var_ids[1][0]))
 
                         right_exp += "    {} = {}".format(left_info.content, right_info.content)

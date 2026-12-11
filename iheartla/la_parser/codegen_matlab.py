@@ -610,7 +610,7 @@ class CodeGenMatlab(CodeGen):
             name_convention = {}
             for var in node.symbols:
                 if self.contain_subscript(var):
-                    var_ids = self.get_all_ids(var)
+                    var_ids = self.get_id_and_subs(var)
                     var_subs = var_ids[1]
                     for var_sub in var_subs:
                         if sub == var_sub:
@@ -875,7 +875,7 @@ class CodeGenMatlab(CodeGen):
             pre_list.append("    {} = sparse({}(1,:),{}(2,:),{},{},{});\n".format(cur_m_id, index_var, index_var, value_var, self.get_sym_type(cur_m_id).rows,
                                                           self.get_sym_type(cur_m_id).cols))
         elif op_type == '+=':
-            # left_ids = self.get_all_ids(lhs)
+            # left_ids = self.get_id_and_subs(lhs)
             # left_subs = left_ids[1]
             pre_list.append(
                 "    {} = scipy.sparse.coo_matrix(({}+{}.data.tolist(), np.hstack((np.asarray({}).T, np.asarray(({}.row, {}.col))))), shape=({}, {}))\n".format(cur_m_id, value_var, cur_m_id,
@@ -1258,7 +1258,7 @@ class CodeGenMatlab(CodeGen):
                 #     content += "".join(right_info.pre_list)
                 # y_i = stat
                 if node.left[cur_index].contain_subscript():
-                    left_ids = node.left[cur_index].get_all_ids()
+                    left_ids = node.left[cur_index].get_id_and_subs()
                     left_subs = left_ids[1]
                     if len(left_subs) == 2: # matrix only
                         sequence = left_ids[0]  # y left_subs[0]
@@ -1301,7 +1301,7 @@ class CodeGenMatlab(CodeGen):
                         else:
                             for right_var in type_info.symbols:
                                 if sub_strs in right_var:
-                                    var_ids = self.get_all_ids(right_var)
+                                    var_ids = self.get_id_and_subs(right_var)
                                     right_info.content = right_info.content.replace(right_var, "{}({}, {})".format(var_ids[0], var_ids[1][0], var_ids[1][1]))
                             right_exp += "    {}({}, {}) = {}".format(self.get_main_id(left_id), left_subs[0], left_subs[1], right_info.content)
                             if self.get_sym_type(sequence).is_matrix():
@@ -1323,7 +1323,7 @@ class CodeGenMatlab(CodeGen):
                         # replace sequence
                         for right_var in type_info.symbols:
                             if self.contain_subscript(right_var):
-                                var_ids = self.get_all_ids(right_var)
+                                var_ids = self.get_id_and_subs(right_var)
                                 right_info.content = right_info.content.replace(right_var, "{}[{}]".format(var_ids[0], var_ids[1][0]))
 
                         # ugly hack to deal with visit_sequence_index using ' on lists

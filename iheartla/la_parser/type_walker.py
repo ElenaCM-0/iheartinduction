@@ -191,7 +191,6 @@ ASSIGN_OP = "assign_op"
 CUR_INDENT = "cur_indent"
 INSIDE_MATRIX = "inside_matrix"
 ASSIGN_TYPE = "assign_type"
-INSIDE_SUMMATION = "inside_summation"
 IF_COND = "if_condition"
 SET_RET_SYMBOL = "set_ret_symbol"
 PARAM_INDEX = "param_index"
@@ -1127,7 +1126,7 @@ class TypeWalker(NodeWalker):
 
     def update_parameters(self, identifier, index):
         if self.contain_subscript(identifier):
-            arr = self.get_all_ids(identifier)
+            arr = self.get_id_and_subs(identifier)
             self.parameters[index] = arr[0]
         else:
             self.parameters[index] = identifier
@@ -1357,7 +1356,7 @@ class TypeWalker(NodeWalker):
             kwargs[LHS] = id0
             kwargs[ASSIGN_OP] = node.op
             if id0_info.ir.contain_subscript():
-                left_ids = self.get_all_ids(id0)
+                left_ids = self.get_id_and_subs(id0)
                 left_subs = left_ids[1]
                 pre_subs = []
                 for sub_index in range(len(left_subs)):
@@ -1409,7 +1408,7 @@ class TypeWalker(NodeWalker):
             id0_info.ir.set_parent(assign_node)
             # y_i = stat
             if self.contain_subscript(id0):
-                left_ids = self.get_all_ids(id0)
+                left_ids = self.get_id_and_subs(id0)
                 left_subs = left_ids[1]
                 sequence = left_ids[0]    #y
                 assert '*' not in left_subs, get_err_msg_info(node.parseinfo, "LHS can't have * as subscript")
@@ -1526,9 +1525,15 @@ class TypeWalker(NodeWalker):
         return NodeInfo(None, ir=assign_node, symbols=assign_node.symbols)
 
     def walk_Summation(self, node, **kwargs):
-        self.logger.debug("cur sum_subs:{}, sum_conds:{}".format(self.sum_subs, self.sum_conds))
-        kwargs[INSIDE_SUMMATION] = True
         subs_list = []
+
+        def add_to_symtable_and_subs_list(sub, sub_parse_info):
+            assert sub not in self.symtable, get_err_msg_info(sub_parse_info, "Subscript has been defined")
+            self.symtable[sub] = ScalarType(index_type=False, is_int=True)  # add subscript to symbol table temporarily
+            subs_list.append(sub)
+
+
+        self.logger.debug("cur sum_subs:{}, sum_conds:{}".format(self.sum_subs, self.sum_conds))
         #
         ir_node = SummationNode(parse_info=node.parseinfo)
         if node.cond:
@@ -1539,54 +1544,44 @@ class TypeWalker(NodeWalker):
             ir_node.id = id_info.ir
             id_info.ir.set_parent(ir_node)
             subs = id_info.content
-            if LHS in kwargs:
-                lhs = kwargs[LHS]
-                lhs_ids = self.get_all_ids(lhs)
-                # assert lhs_ids[1][0] == lhs_ids[1][1], "multiple subscripts for sum"
+
             sub_parse_info = node.id.parseinfo
-            assert subs not in self.symtable, get_err_msg_info(sub_parse_info, "Subscript has been defined")
-            self.symtable[subs] = ScalarType(index_type=False, is_int=True)  # add subscript to symbol table temporarily
-            subs_list.append(subs)
+            add_to_symtable_and_subs_list(subs, sub_parse_info)
             ir_node.cond = self.walk(node.cond, **kwargs).ir
         else:
+            self.sum_conds.append(False)
             if node.enum:
                 for cur_id_raw in node.enum:
                     self.sum_sym_list.append({})
                     enum = self.walk(cur_id_raw)
-                    subs_list.append(enum.content)
-                    assert enum.content not in self.symtable, get_err_msg_info(cur_id_raw.parseinfo, "Subscript has been defined")
-                    self.symtable[enum.content] = ScalarType(index_type=False, is_int=True)  # add subscript to symbol table temporarily
+
+                    add_to_symtable_and_subs_list(enum.content, cur_id_raw.parseinfo)
                     self.sum_subs.append(enum.content)
-                self.sum_conds.append(False)
-                range_info = self.walk(node.range, **kwargs)
                 ir_node.enum_list = subs_list
+                
+                range_info = self.walk(node.range, **kwargs)
                 ir_node.range = range_info.ir
             else:
                 self.sum_sym_list.append({})
                 sub_info = self.walk(node.sub)
                 self.sum_subs.append(sub_info.content)
-                self.sum_conds.append(False)
                 ir_node.sub = sub_info.ir
                 ir_node.id = sub_info.ir
                 sub_info.ir.set_parent(ir_node)
-                subs = sub_info.content
-                sub_parse_info = node.sub.parseinfo
-                assert subs not in self.symtable, get_err_msg_info(sub_parse_info, "Subscript has been defined")
-                self.symtable[subs] = ScalarType(index_type=False, is_int=True)  # add subscript to symbol table temporarily
-                subs_list.append(subs)
+                add_to_symtable_and_subs_list(sub_info.content, node.sub.parseinfo)
+        
         self.logger.debug("new sum_subs:{}, sum_conds:{}".format(self.sum_subs, self.sum_conds))
+        
         new_id = self.generate_var_name("sum")
         ret_info = self.walk(node.exp, **kwargs)
+        self.symtable[new_id] = ret_info.la_type
+
+        #!## Update ir nodes
         ir_node.exp = ret_info.ir
         ret_info.ir.set_parent(ir_node)
-        ret_type = ret_info.la_type
-        self.symtable[new_id] = ret_type
-        ret_info.symbol = new_id
-        # ret_info.content = subs
-        ir_node.la_type = ret_info.la_type
-        ir_node.symbols = ret_info.symbols
-        ir_node.symbol = ret_info.symbol
-        ir_node.content = ret_info.content
+        ir_node.copy_info_from(ret_info)
+        ir_node.symbol = new_id
+
         for i in range(len(subs_list)):
             self.sum_subs.pop()
             cur_sym_dict = self.sum_sym_list.pop()
@@ -2746,7 +2741,7 @@ class TypeWalker(NodeWalker):
             lhs = self.local_func_name
         if ASSIGN_OP in kwargs:
             op = kwargs[ASSIGN_OP]
-        all_ids = self.get_all_ids(lhs)
+        all_ids = self.get_id_and_subs(lhs)
         if all_ids[0] in self.symtable and self.symtable[all_ids[0]].is_matrix():
             # sparse matrix
             ir_node = SparseMatrixNode(parse_info=node.parseinfo)
@@ -3644,9 +3639,9 @@ class TypeWalker(NodeWalker):
             return self.get_cur_param_data().ids_dict[identifier].contain_subscript()
         return False
 
-    def get_all_ids(self, identifier):
+    def get_id_and_subs(self, identifier):
         if identifier in self.get_cur_param_data().ids_dict:
-            return self.get_cur_param_data().ids_dict[identifier].get_all_ids()
+            return self.get_cur_param_data().ids_dict[identifier].get_id_and_subs()
         res = identifier.split('_')
         if len(res) == 1:
             return res
@@ -3664,7 +3659,7 @@ class TypeWalker(NodeWalker):
     def handle_identifier(self, identifier, ir_node, id_node):
         id_type = id_node.la_type
         if self.contain_subscript(identifier):
-            arr = self.get_all_ids(identifier)
+            arr = self.get_id_and_subs(identifier)
             new_var_name = None
             assert len(arr[1]) == 1, get_err_msg_info(ir_node.parse_info, "Parameter {} can't use multiple subscripts".format(arr[0]))
             val = arr[1][0]  # subscript
