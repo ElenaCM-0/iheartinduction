@@ -191,6 +191,16 @@ UNICODE_RE = re.compile(
         re.MULTILINE | re.DOTALL | re.VERBOSE
     )
 
+def filter_symbol(symbol):
+    pattern = re.compile("[A-Za-z\p{Ll}\p{Lu}\p{Lo}]\p{M}*([A-Z0-9a-z\p{Ll}\p{Lu}\p{Lo}]\p{M}*)*")
+    if '`' in symbol:
+        new_symbol = symbol.replace('`', '')
+        if not pattern.fullmatch(new_symbol) or is_keyword(new_symbol):
+            new_symbol = symbol
+    else:
+        new_symbol = symbol
+    return new_symbol
+
 def filter_subscript(symbol):
     # x_i to x
     m = BLOCK_RE.fullmatch(symbol)

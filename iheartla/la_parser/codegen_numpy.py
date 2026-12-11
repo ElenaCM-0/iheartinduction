@@ -1,6 +1,7 @@
 from .codegen import *
 from .type_walker import *
 import keyword
+from .. la_tools.la_helper import filter_symbol
 
 
 class CodeGenNumpy(CodeGen):
@@ -132,7 +133,7 @@ class CodeGenNumpy(CodeGen):
                 for module in self.module_list:
                     if len(module.syms) > 0 and content in module.syms:
                         prefix = True
-        content = self.filter_symbol(content)
+        content = filter_symbol(content)
         if content in self.name_convention_dict:
             content = self.name_convention_dict[content]
         if self.convert_matrix and node.contain_subscript():

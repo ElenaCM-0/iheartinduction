@@ -1,8 +1,8 @@
 ##!HERE## Define the grammar of a proof by induction. This will be read by tatsu
 INDUCTION = r"""
-proof_begin
+proof_declaration::Proof
     = 
-    PROOF ':' ~ {hspace} induction_declaration
+    PROOF ':' ~ {hspace} ind:induction_declaration
     ;
 
 # 'Induction(' over:(n | m) ')' {line}+

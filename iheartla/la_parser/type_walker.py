@@ -6,7 +6,7 @@ from ..la_tools.la_logger import *
 from ..la_tools.la_msg import *
 from ..la_tools.la_helper import *
 import regex as re
-from ..la_tools.la_helper import filter_subscript
+from ..la_tools.la_helper import filter_subscript, filter_symbol
 
 ## Make the visualizer
 try: from ..la_tools.la_visualizer import LaVisualizer
@@ -525,21 +525,19 @@ class TypeWalker(NodeWalker):
                     return
                 assert False, msg
 
-    def walk_Node(self, node):
+    def walk_Node(self, node, **kwargs):
         print('Reached Node: ', node)
 
-    def walk_object(self, o):
+    def walk_object(self, o, **kwargs):
         raise Exception('Unexpected type %s walked', type(o).__name__)
 
     def walk_Start(self, node, **kwargs):
         self.main_param.symtable = self.symtable
-        self.pre_walk = True if 'pre_walk' in kwargs else False
+        self.pre_walk = kwargs['pre_walk'] if 'pre_walk' in kwargs else False
         # self.symtable.clear()
-        self.visualizer.visualize(node)  # visualize
+        self.visualizer.visualize(node)  # visualize #!## Creo que esto no hace nada de nada
         ir_node = StartNode(parse_info=node.parseinfo)
-        # if node.directive:
-        #     for directive in node.directive:
-        #         ir_node.directives.append(self.walk(directive, **kwargs))
+
         # vblock
         vblock_list = []
         multi_lhs_list = []
@@ -555,15 +553,16 @@ class TypeWalker(NodeWalker):
             if type(vblock).__name__ == 'ParamsBlock':
                 vblock_info = param_ir_list[param_ir_index]
                 param_ir_index += 1
-            elif type(vblock).__name__ == 'Import':
+            elif type(vblock).__name__ == 'Import': #!## It is the same as directive
                 directive_node = self.walk(vblock, **kwargs)
                 ir_node.directives.append(directive_node)
                 vblock_list.append(directive_node)
                 continue
             else:
                 vblock_info = self.walk(vblock, **kwargs)
+            
             vblock_list.append(vblock_info)
-            if isinstance(vblock_info, list) and len(vblock_info) > 0:  # statement list with single statement
+            if isinstance(vblock_info, list) and len(vblock_info) > 0:  # statement list with single statement ##!# No, at least one statement, right?
                 if type(vblock_info[0]).__name__ == 'Assignment':
                     for cur_index in range(len(vblock_info[0].left)):
                         if type(vblock_info[0].left[cur_index]).__name__ == 'IdentifierSubscript':
@@ -601,10 +600,10 @@ class TypeWalker(NodeWalker):
                 else:
                     self.rhs_raw_str_list.append(vblock_info[0].text)
         ir_node.vblock = vblock_list
-        params_list, stat_list, index_list = ir_node.get_block_list()
+        params_list, stat_list, index_list = ir_node.get_block_list() #!## Mete a params todo lo que no sea una lista, incluyendo induction
         # check function assignment
         if self.pre_walk:
-            for index in range(len(stat_list)):
+            for index in range(len(stat_list)): #!## Este for skippea induction porque está metido en params
                 if type(stat_list[index]).__name__ == 'Assignment':
                     # check whether rhs is function type
                     if type(stat_list[index].right[0]).__name__ == 'Expression' and type(stat_list[index].right[0].value).__name__ == 'Factor' and stat_list[index].right[0].value.id0:
@@ -1999,7 +1998,7 @@ class TypeWalker(NodeWalker):
                 self.used_params.append(node.name)
             if contains_sub_symbol(node.name):
                 split_res = split_sub_string(node.name)
-                name = self.filter_symbol(split_res[0])
+                name = filter_symbol(split_res[0])
                 ir_node = SequenceIndexNode(raw_text=node.name)
                 ir_node.main = IdNode(name, parse_info=node.parseinfo)
                 ir_node.main.la_type = self.symtable[name]
@@ -2015,7 +2014,7 @@ class TypeWalker(NodeWalker):
                 ir_node.process_subs_dict(self.lhs_sub_dict)
             else:
                 ir_node = IdNode(node.name, parse_info=node.parseinfo)
-                node.name = self.filter_symbol(node.name)
+                node.name = filter_symbol(node.name)
                 ir_node.la_type = self.get_sym_type(node.name)
             name_info = NodeInfo(ir_node.la_type, ir=ir_node)
         else:
@@ -2095,6 +2094,9 @@ class TypeWalker(NodeWalker):
             # return self.make_mul_info(name_info, self.walk(node.params[0], **kwargs))
 
     ##!HERE## 
+    def walk_Proof(self, node, **kwargs):
+        return self.walk(node.ind)
+
     def walk_Induction(self, node, **kwargs):
         ih_info = self.walk(node.ih)
         basen_info = self.walk(node.basen)
@@ -2607,7 +2609,7 @@ class TypeWalker(NodeWalker):
                 id0 = id0_info.ir.get_main_id()
                 if not la_is_if(**kwargs):  # symbols in sum don't need to be defined before todo:modify
                     if id0 != 'I' and id0 != '$':  # special case
-                        new_symbol = self.filter_symbol(id0)
+                        new_symbol = filter_symbol(id0)
                         self.check_sym_existence(new_symbol, get_err_msg_info(id0_info.ir.parse_info,
                                                                                          "Symbol {} is not defined".format(id0)))
                         # pass  # todo:delete

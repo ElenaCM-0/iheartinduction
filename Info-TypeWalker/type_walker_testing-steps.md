@@ -76,9 +76,9 @@ Key points:
 
 1. Open la_grammar/LA_ebnf.py, take the LA grammar string, and compile it with TatSu using asmodel=True so named AST nodes are produced.
 2. Open your induction snippet as a plain string. Ask the compiled parser to parse it with parseinfo=True; on failure, print the grammar error and stop.
-3. Open type_walker.py, create a fresh TypeWalker, and do a pre-walk over the AST (walk(model, pre_walk=True)). This only registers names; ignore its IR.
+3. Open type_walker.py, create a fresh TypeWalker, and do a pre-walk over the AST (walk(ast, pre_walk=True)). This only registers names; ignore its IR.
 4. Reset the walker state (reset_state(source)) and switch off def_use_mode so assertions are not swallowed by the retry loop.
-5. Parse the same snippet a second time and do the full walk (walk(model)). The result is the StartNode containing the real IR.
+5. Parse the same snippet a second time and do the full walk (walk(ast)). The result is the StartNode containing the real IR.
 6. From that StartNode, take .stat.stmts (the BlockNode statement list). For each statement, recursively print the IR tree: node type, raw text, and child nodes, skipping parent, parse_info and la_type to avoid cycles/noise.
 7. Print the walker’s final symtable, parameters and ret_symbol so you can check what the type walker registered.
 8. Wrap parsing + both walks in error handling: report FailedParse as a grammar problem, AssertionError as a type-check failure, and anything else with a full traceback (this catches the remaining None-attribute bugs).

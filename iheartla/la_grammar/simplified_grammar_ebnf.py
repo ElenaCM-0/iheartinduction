@@ -7,8 +7,9 @@ from .trigonometry_ebnf import TRIGONOMETRY
 from .shared_ebnf import SHARED
 from .LA_ebnf import START
 from .arithmetic_ebnf import ARITHMETIC
+from .induction_ebnf import INDUCTION
 
-SIMPLIFIED = START + KEYWORDS + NUMBER + OPERATORS + MATRIX + BASE + TRIGONOMETRY + SHARED + ARITHMETIC
+SIMPLIFIED = START + KEYWORDS + NUMBER + OPERATORS + MATRIX + BASE + TRIGONOMETRY + SHARED + ARITHMETIC + INDUCTION
 #include :: "keywords.ebnf"
 #include :: "number.ebnf"
 #include :: "operators.ebnf"

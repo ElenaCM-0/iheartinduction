@@ -47,7 +47,6 @@ class IRVisitor(object):
         self.lhs_list = []
         self.module_list = []
         self.module_syms = {}
-        self.pattern = re.compile("[A-Za-z]+")
         self.la_content = ''
         self.new_id_prefix = ''  # _
         self.uni_num_dict = {'₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9',
@@ -748,15 +747,6 @@ class IRVisitor(object):
                 names_dict.append(new_str)
                 res = res.replace(special, new_str)
         return self.fill_comment(res)
-
-    def filter_symbol(self, symbol):
-        if '`' in symbol:
-            new_symbol = symbol.replace('`', '')
-            if not self.pattern.fullmatch(new_symbol) or is_keyword(new_symbol):
-                new_symbol = symbol
-        else:
-            new_symbol = symbol
-        return new_symbol
 
     def contain_subscript(self, identifier):
         if identifier in self.get_cur_param_data().ids_dict:

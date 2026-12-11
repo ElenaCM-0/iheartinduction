@@ -97,7 +97,7 @@ digit
 #######################################################################################################################
 
 valid_block
-    = Directive | proof_begin | params_block | statements 
+    = Directive | params_block | statements 
     ;
 
 
@@ -120,6 +120,7 @@ statement
     | local_func
     | assignment
     | right_hand_side
+    | proof_declaration
     ;
 
 
