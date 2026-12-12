@@ -1527,81 +1527,83 @@ class TypeWalker(NodeWalker):
     def walk_Summation(self, node, **kwargs):
         subs_list = []
 
-        def add_to_symtable_and_subs_list(sub, sub_parse_info):
-            assert sub not in self.symtable, get_err_msg_info(sub_parse_info, "Subscript has been defined")
-            self.symtable[sub] = ScalarType(index_type=False, is_int=True)  # add subscript to symbol table temporarily
-            subs_list.append(sub)
-
-
         self.logger.debug("cur sum_subs:{}, sum_conds:{}".format(self.sum_subs, self.sum_conds))
         #
         ir_node = SummationNode(parse_info=node.parseinfo)
-        if node.cond:
-            self.sum_sym_list.append({})
-            id_info = self.walk(node.id, **kwargs)
-            self.sum_subs.append(id_info.content)
-            self.sum_conds.append(True)
-            ir_node.id = id_info.ir
-            id_info.ir.set_parent(ir_node)
-            subs = id_info.content
 
-            sub_parse_info = node.id.parseinfo
-            add_to_symtable_and_subs_list(subs, sub_parse_info)
+        child_parse_info = None
+        def walk_and_add_to_lists(child):
+            #!## Mark sum prescence
+            self.sum_sym_list.append({})
+
+            #!## Create child ir node
+            nonlocal child_parse_info
+            child_parse_info = child.parseinfo #!## Used for error print below
+            info = self.walk(child, **kwargs)
+            info.ir.set_parent(ir_node)
+
+            #!## Update lists
+
+            assert info.content not in self.symtable, get_err_msg_info(child_parse_info, "Subscript has been defined")
+            self.symtable[info.content] = ScalarType(index_type=False, is_int=True)  # add subscript to symbol table temporarily
+            subs_list.append(info.content)
+            self.sum_subs.append(info.content)
+
+            return info
+
+        if node.cond:
+            id_info = walk_and_add_to_lists(node.id)
+            self.sum_conds.append(True)
+            
+            ir_node.id = id_info.ir
             ir_node.cond = self.walk(node.cond, **kwargs).ir
         else:
             self.sum_conds.append(False)
             if node.enum:
                 for cur_id_raw in node.enum:
-                    self.sum_sym_list.append({})
-                    enum = self.walk(cur_id_raw)
+                    walk_and_add_to_lists(cur_id_raw)
 
-                    add_to_symtable_and_subs_list(enum.content, cur_id_raw.parseinfo)
-                    self.sum_subs.append(enum.content)
                 ir_node.enum_list = subs_list
-                
-                range_info = self.walk(node.range, **kwargs)
-                ir_node.range = range_info.ir
+                ir_node.range = self.walk(node.range, **kwargs).ir
             else:
-                self.sum_sym_list.append({})
-                sub_info = self.walk(node.sub)
-                self.sum_subs.append(sub_info.content)
+                sub_info = walk_and_add_to_lists(node.sub)
+                
                 ir_node.sub = sub_info.ir
                 ir_node.id = sub_info.ir
-                sub_info.ir.set_parent(ir_node)
-                add_to_symtable_and_subs_list(sub_info.content, node.sub.parseinfo)
         
         self.logger.debug("new sum_subs:{}, sum_conds:{}".format(self.sum_subs, self.sum_conds))
         
         new_id = self.generate_var_name("sum")
-        ret_info = self.walk(node.exp, **kwargs)
-        self.symtable[new_id] = ret_info.la_type
+        exp_info = self.walk(node.exp, **kwargs)
+        self.symtable[new_id] = exp_info.la_type
 
         #!## Update ir nodes
-        ir_node.exp = ret_info.ir
-        ret_info.ir.set_parent(ir_node)
-        ir_node.copy_info_from(ret_info)
+        ir_node.exp = exp_info.ir
+        exp_info.ir.set_parent(ir_node)
+        ir_node.copy_info_from(exp_info)
         ir_node.symbol = new_id
 
-        for i in range(len(subs_list)):
+        for subs in reversed(subs_list):
             self.sum_subs.pop()
             cur_sym_dict = self.sum_sym_list.pop()
-            assert len(cur_sym_dict) > 0, get_err_msg_info(sub_parse_info, "Subscript hasn't been used in summation")
-            # self.check_sum_subs(subs, cur_sym_dict)
-            ir_node.sym_dict = cur_sym_dict
-        self.sum_conds.pop()
-        ret_info.ir = ir_node
-        for subs in subs_list:
-            assert self.check_sum_subs(subs, cur_sym_dict), get_err_msg_info(sub_parse_info, "Subscript has inconsistent dimensions")
+            assert len(cur_sym_dict) > 0, get_err_msg_info(child_parse_info, "Subscript hasn't been used in summation")
+            assert self.check_sum_subs(subs, cur_sym_dict), get_err_msg_info(child_parse_info, "Subscript has inconsistent dimensions")
             del self.symtable[subs]   # remove subscript from symbol table
+        
+        ir_node.sym_dict = cur_sym_dict
+        self.sum_conds.pop()
+        exp_info.ir = ir_node
+            
         self.logger.debug("cur_sym_dict: {}".format(cur_sym_dict))
         self.logger.debug("summation, symbols: {}".format(ir_node.symbols))
-        return ret_info
+        return exp_info
 
     def check_sum_subs(self, subs, sym_dict):
         self.logger.debug("subs:{}, sym_dict:{}".format(subs, sym_dict))
+        self.logger.debug("self.same_dim_list:{}".format(self.get_cur_param_data().same_dim_list))
         dim_set = set()
         seq_cnt = 0  #
-        valid = True
+        
         for k, v in sym_dict.items():
             cur_type = self.get_sym_type(k)
             for cur_index in range(len(v)):
@@ -1611,24 +1613,26 @@ class TypeWalker(NodeWalker):
                         if cur_dim not in dim_set:
                             seq_cnt += 1
                     dim_set.add(cur_dim)
-        if len(dim_set) > seq_cnt+1 or seq_cnt > 1:
-            valid = False
-        else:
-            if len(dim_set) > 1:
-                found = False
-                for cur_index in range(len(self.get_cur_param_data().same_dim_list)):
-                    for ele in dim_set:
-                        if ele in self.get_cur_param_data().same_dim_list[cur_index]:
-                            found = True
-                            self.get_cur_param_data().same_dim_list[cur_index].union(dim_set)
-                            break
-                    if found:
-                        break
-                if not found:
-                    self.get_cur_param_data().same_dim_list.append(dim_set)
+        
         self.logger.debug("dim_set:{}".format(dim_set))
-        self.logger.debug("self.same_dim_list:{}".format(self.get_cur_param_data().same_dim_list))
-        return valid
+        
+        if len(dim_set) > seq_cnt+1 or seq_cnt > 1:
+            return False
+
+        if len(dim_set) >= 1:
+            #!## Dimensions do not need updating
+            return True 
+
+        same_dim_list = self.get_cur_param_data().same_dim_list
+        for i in range(len(same_dim_list)):
+            for ele in dim_set:
+                if ele in same_dim_list[i]:
+                    #!## Found
+                    same_dim_list[i] = same_dim_list[i].union(dim_set)
+                    return True
+            
+        self.get_cur_param_data().same_dim_list.append(dim_set)
+        return True
 
     def walk_Optimize(self, node, **kwargs):
         self.has_opt = True

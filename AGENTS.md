@@ -5,6 +5,15 @@ MathML / MacroMathjax. Python package `iheartla/`.
 
 ## Commands
 
+Run everything inside the project's `iheartla-cli` conda environment. The system
+`python`/`python3` lacks the dependencies (e.g. `tatsu`), so activate it first:
+
+```bash
+conda activate iheartla-cli
+# or invoke the interpreter directly:
+# /home/usuario/miniconda3/envs/iheartla-cli/bin/python
+```
+
 ```bash
 # compile a file (writes <name>.py, .cpp, .tex, .m next to the input)
 python -m iheartla path/to/file.ihla -o numpy,eigen,latex,matlab

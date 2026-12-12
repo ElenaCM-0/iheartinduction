@@ -127,6 +127,13 @@ class IRNode(object):
     def get_child(self, node_type):
         return None
 
+    def copy_info_from(self, other):
+        self.la_type = other.la_type
+        self.symbols = other.symbols
+        self.content = other.content
+        self.induction_symbols = other.induction_symbols
+        self.induction_keywords = other.induction_keywords
+
 class StmtNode(IRNode):
     def __init__(self, node_type=None, parse_info=None, raw_text=None):
         super().__init__(node_type, parse_info=parse_info, raw_text=raw_text)

@@ -314,13 +314,6 @@ class NodeInfo(object):
     def combine(self, other):
         return NodeInfo(symbols=self.symbols.union(other.symbols), induction_symbols= self.induction_symbols.union(other.induction_symbols), induction_keywords= self.induction_keywords.union(other.induction_keywords))
 
-    def copy_info_from(self, other):
-        self.la_type = other.la_type
-        self.symbols = other.symbols
-        self.content = other.content
-        self.induction_symbols = other.induction_symbols
-        self.induction_keywords = other.induction_keywords
-
 class CodeNodeInfo(object):
     def __init__(self, content=None, pre_list=None):
         super().__init__()
