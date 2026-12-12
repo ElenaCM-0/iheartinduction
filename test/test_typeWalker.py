@@ -16,22 +16,22 @@ example = '''Proof: Induction(n)
 \t\tsum_(i for i <= 1) 1 = 1 = 1⋅(2)/2
 
 \tIS: n=>n+1
-\t\tsum_(i for i <= $s) i = $IHh + $s = $IHc + $s = $n($n+1)/2 + $s⋅2/2 = $s($n + 2)/2 = frac{($s)⋅($n + 1 + 1)}{2}
+\t\tsum_(i for i <= $s) i = $IH-h + $s = $IH-c + $s = $n($n+1)/2 + $s⋅2/2 = $s($n + 2)/2 = frac{($s)⋅($n + 1 + 1)}{2}
         '''
 
 class GrammarTest(unittest.TestCase):
     def testGrammar(self):
         try:
-            model = tatsu.compile(LA, asmodel = True)
+            import importlib.util
+
+            spec = importlib.util.spec_from_file_location("la_parser", "test/parser.py")
+            mod  = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+
+            parser = mod.laParser(semantics=mod.laModelBuilderSemantics())
+            ast    = parser.parse(example, parseinfo=True)
         except Exception as e:
             self.fail("Unexpected exception 1 %s" % e)
-
-        assert True
-
-        try:
-            ast = model.parse(example, parseinfo = True) # , trace=True) # Activate for debug
-        except Exception as e:
-            self.fail("Unexpected exception 2 %s" % e)
 
         walker = TypeWalker()
 
@@ -47,7 +47,10 @@ class GrammarTest(unittest.TestCase):
         except Exception as e:
             print("Unexpected exception 4")
             print(traceback.format_exc())
-            return
+            self.fail()
 
-        print(node.stat)
+        assert node.stat.stmts, "Returned empty statement list"
+        assert type(node.stat.stmts[0]).__name__ == 'InductionNode', "Did not return an induction node"
+        for sta in node.stat.stmts:
+            print(sta)
         

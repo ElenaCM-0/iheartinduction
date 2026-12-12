@@ -561,43 +561,46 @@ class TypeWalker(NodeWalker):
                 vblock_info = self.walk(vblock, **kwargs)
             
             vblock_list.append(vblock_info)
-            if isinstance(vblock_info, list) and len(vblock_info) > 0:  # statement list with single statement ##!# No, at least one statement, right?
-                if type(vblock_info[0]).__name__ == 'Assignment':
-                    for cur_index in range(len(vblock_info[0].left)):
-                        if type(vblock_info[0].left[cur_index]).__name__ == 'IdentifierSubscript':
-                            lhs_sym = self.walk(vblock_info[0].left[cur_index].left).ir.get_main_id()
-                        else:
-                            lhs_sym = self.walk(vblock_info[0].left[cur_index]).ir.get_main_id()
-                        if lhs_sym not in self.lhs_list:
-                            self.lhs_list.append(lhs_sym)
-                        if len(lhs_sym) > 1:
-                            multi_lhs_list.append(lhs_sym)
-                        for cur_expr in vblock_info[0].right:
-                            self.rhs_raw_str_list.append(cur_expr.text)
-                elif type(vblock_info[0]).__name__ == 'LocalFunc':
-                    if isinstance(vblock_info[0].name, str):
-                        func_sym = vblock_info[0].name
+            if not isinstance(vblock_info, list) or len(vblock_info) == 0:
+                continue
+            
+            # statement list with single statement ##!# No, at least one statement, right?
+            if type(vblock_info[0]).__name__ == 'Assignment':
+                for cur_index in range(len(vblock_info[0].left)):
+                    if type(vblock_info[0].left[cur_index]).__name__ == 'IdentifierSubscript':
+                        lhs_sym = self.walk(vblock_info[0].left[cur_index].left).ir.get_main_id()
                     else:
-                        func_sym = self.walk(vblock_info[0].name).ir.get_main_id()
-                    self.local_func_dict[func_sym] = {}
-                    self.func_data_dict[func_sym] = LocalFuncData(name=func_sym)
-                    self.local_func_syms.append(func_sym)
-                    if self.pre_walk:
-                        self.local_func_parsing = True
-                        self.local_func_name = func_sym
-                        if len(func_sym) > 1:
-                            multi_lhs_list.append(func_sym)
-                        self.is_param_block = True
-                        for par_def in vblock_info[0].defs:
-                            par_type = self.walk(par_def, **kwargs)
-                            type_dict = par_type.get_type_dict()
-                            self.local_func_dict[func_sym].update(type_dict)
-                        self.local_func_parsing = False
-                        self.is_param_block = False
-                    for cur_expr in vblock_info[0].expr:
+                        lhs_sym = self.walk(vblock_info[0].left[cur_index]).ir.get_main_id()
+                    if lhs_sym not in self.lhs_list:
+                        self.lhs_list.append(lhs_sym)
+                    if len(lhs_sym) > 1:
+                        multi_lhs_list.append(lhs_sym)
+                    for cur_expr in vblock_info[0].right:
                         self.rhs_raw_str_list.append(cur_expr.text)
+            elif type(vblock_info[0]).__name__ == 'LocalFunc':
+                if isinstance(vblock_info[0].name, str):
+                    func_sym = vblock_info[0].name
                 else:
-                    self.rhs_raw_str_list.append(vblock_info[0].text)
+                    func_sym = self.walk(vblock_info[0].name).ir.get_main_id()
+                self.local_func_dict[func_sym] = {}
+                self.func_data_dict[func_sym] = LocalFuncData(name=func_sym)
+                self.local_func_syms.append(func_sym)
+                if self.pre_walk:
+                    self.local_func_parsing = True
+                    self.local_func_name = func_sym
+                    if len(func_sym) > 1:
+                        multi_lhs_list.append(func_sym)
+                    self.is_param_block = True
+                    for par_def in vblock_info[0].defs:
+                        par_type = self.walk(par_def, **kwargs)
+                        type_dict = par_type.get_type_dict()
+                        self.local_func_dict[func_sym].update(type_dict)
+                    self.local_func_parsing = False
+                    self.is_param_block = False
+                for cur_expr in vblock_info[0].expr:
+                    self.rhs_raw_str_list.append(cur_expr.text)
+            else:
+                self.rhs_raw_str_list.append(vblock_info[0].text)
         ir_node.vblock = vblock_list
         params_list, stat_list, index_list = ir_node.get_block_list() #!## Mete a params todo lo que no sea una lista, incluyendo induction
         # check function assignment
@@ -1586,7 +1589,11 @@ class TypeWalker(NodeWalker):
         for subs in reversed(subs_list):
             self.sum_subs.pop()
             cur_sym_dict = self.sum_sym_list.pop()
-            assert len(cur_sym_dict) > 0, get_err_msg_info(child_parse_info, "Subscript hasn't been used in summation")
+            if len(cur_sym_dict) == 0:
+                #!## The sum index is not a subindex in the expression
+                ir_node.no_subindex = True
+                del self.symtable[subs]   # remove subscript from symbol table
+                continue
             assert self.check_sum_subs(subs, cur_sym_dict), get_err_msg_info(child_parse_info, "Subscript has inconsistent dimensions")
             del self.symtable[subs]   # remove subscript from symbol table
         
@@ -2115,7 +2122,7 @@ class TypeWalker(NodeWalker):
         # I store the ir nodes in case the info they have becomes useful (like the type or etc)
         ir = InductionNode(ih_info.ir, basen_info.ir, basep_info.ir, step_size_info.ir, proof_info.ir, parse_info = node.parseinfo, raw_text = node.text)
 
-        return NodeInfo(ir)
+        return NodeInfo(ir = ir)
 
     def walk_InductionHypothesis(self, node, **kwargs):
         equality_info = self.walk(node.eq)
@@ -2125,7 +2132,7 @@ class TypeWalker(NodeWalker):
 
         assert equality_info.induction_keywords == set(), get_err_msg_info(equality_info.parse_info, "The induction hypothesis cannot contain keywords")
 
-        return equality_info.copy()
+        return copy.deepcopy(equality_info)
 
     def walk_ChainEquality(self, node, **kwargs):
         if node.eq:
@@ -2557,10 +2564,6 @@ class TypeWalker(NodeWalker):
             if self.visiting_opt and value in self.parameters and value not in self.used_params:
                 self.used_params.append(value)
 
-        def induction_walk(val):
-            info = self.walk(val)
-            return NodeInfo.create_with_induction_info(info, la_type = info.la_type)
-
 
         node_type = LaVarType(VarTypeEnum.INVALID)
         induction = False
@@ -2576,7 +2579,8 @@ class TypeWalker(NodeWalker):
         elif node.induction_value:
             #!## What type should I return? Scalar type that is an integer, as n always is
             induction = True
-            node_info = induction_walk(node.induction_value)
+            info = self.walk(node.induction_value)
+            node_info = NodeInfo.create_with_induction_info(info, la_type = info.la_type)
             value = node_info.content
         else:
             value = node.const
@@ -2612,16 +2616,11 @@ class TypeWalker(NodeWalker):
                         self.check_sym_existence(new_symbol, get_err_msg_info(id0_info.ir.parse_info,
                                                                                          "Symbol {} is not defined".format(id0)))
                         # pass  # todo:delete
-                    else:
-                        # I
-                        if 'I' not in self.symtable:
-                            if not la_is_inside_matrix(**kwargs):
-                                assert id0_info.ir.contain_subscript(), get_err_msg_info(id0_info.ir.parse_info,
-                                                                                        "Identity matrix must have subscript if used outside block matrix")
-                            # assert la_is_inside_matrix(**kwargs),  get_err_msg_info(id0_info.ir.parse_info,
-                            #                                                         "I must be used inside matrix if not defined")
+                    elif id0 == 'I':
+                        if 'I' not in self.symtable and not la_is_inside_matrix(**kwargs):
+                            assert id0_info.ir.contain_subscript(), get_err_msg_info(id0_info.ir.parse_info, "Identity matrix must have subscript if used outside block matrix")
                 node_info = NodeInfo(id0_info.la_type, id0, id0_info.symbols, id0_info.ir, id0_info.induction_symbols, id0_info.induction_keywords)
-                # node_info = NodeInfo(self.symtable[id0], id0, id0_info.symbols)
+                
                 ir_node.id = node_info.ir
         elif node.num:
             node_info = self.walk(node.num, **kwargs)
