@@ -24,14 +24,9 @@ class CodeFrame(object):
             content = self.desc + self.include + self.struct + '\n\n' + self.rand_data + '\n\n\n' + self.main
         elif self.parse_type == ParserTypeEnum.MATLAB:
             content = self.struct  # struct already contains everything
-        elif self.parse_type == ParserTypeEnum.LATEX:
+        elif self.parse_type in [ParserTypeEnum.LATEX, ParserTypeEnum.MATHJAX,  ParserTypeEnum.MACROMATHJAX, ParserTypeEnum.MATHML]:
             content = self.main
-        elif self.parse_type == ParserTypeEnum.MATHJAX:
-            content = self.main
-        elif self.parse_type == ParserTypeEnum.MACROMATHJAX:
-            content = self.main
-        elif self.parse_type == ParserTypeEnum.MATHML:
-            content = self.main
+            
         return content
 
     def get_mathjax_content(self):

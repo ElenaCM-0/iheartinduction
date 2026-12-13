@@ -1,0 +1,146 @@
+** Induction: 
+	*ih* InductionEquality: 
+		*step_0* Expression: sum_(i for i <= $n) i
+			*+* Factor: sum_(i for i <= $n) i
+				*sum* Summation: 
+					*exp* Factor: i
+						*id* Id: i
+
+					*cond*Condition: i <= $n
+					*symbols* {'i'}
+					*content* i
+					*enum_list* None
+					*range* None
+					*no_subindex* True
+
+
+
+		*step_1* Expression: $n($n+1)/2
+			*+* Div: 
+				*left* Mul: 
+					*left* Factor: $n
+						*id* InductionId: $n
+
+					*right* Factor: ($n+1)
+
+				*right* Factor: 2
+
+
+
+	*basen*Integer: 1
+	*basep* InductionEquality: 
+		*step_0* Expression: sum_(i for i <= 1) 1
+			*+* Factor: sum_(i for i <= 1) 1
+				*sum* Summation: 
+					*exp* Factor: 1
+					*cond*Condition: i <= 1
+					*symbols* set()
+					*content* 1
+					*enum_list* None
+					*range* None
+					*no_subindex* True
+
+
+
+		*step_1* Expression: 1
+			*+* Factor: 1
+
+		*step_2* Expression: 1⋅(2)/2
+			*+* Div: 
+				*left* Mul: 
+					*left* Factor: 1
+					*right* Factor: (2)
+
+				*right* Factor: 2
+
+
+
+	*step_size*Integer: 1
+	*proof* InductionEquality: 
+		*step_0* Expression: sum_(i for i <= $s) i
+			*+* Factor: sum_(i for i <= $s) i
+				*sum* Summation: 
+					*exp* Factor: i
+						*id* Id: i
+
+					*cond*Condition: i <= $s
+					*symbols* {'i'}
+					*content* i
+					*enum_list* None
+					*range* None
+					*no_subindex* True
+
+
+
+		*step_1* Expression: $IH-h + $s
+			*+* Add: 
+				*left* Expression: $IH-h
+					*+* Factor: $IH-h
+						*id* InductionId: $IH-h
+
+
+				*right* Factor: $s
+					*id* InductionId: $s
+
+
+
+		*step_2* Expression: $IH-c + $s
+			*+* Add: 
+				*left* Expression: $IH-c
+					*+* Factor: $IH-c
+						*id* InductionId: $IH-c
+
+
+				*right* Factor: $s
+					*id* InductionId: $s
+
+
+
+		*step_3* Expression: $n($n+1)/2 + $s⋅2/2
+			*+* Add: 
+				*left* Expression: $n($n+1)/2
+					*+* Div: 
+						*left* Mul: 
+							*left* Factor: $n
+								*id* InductionId: $n
+
+							*right* Factor: ($n+1)
+
+						*right* Factor: 2
+
+
+				*right* Div: 
+					*left* Mul: 
+						*left* Factor: $s
+							*id* InductionId: $s
+
+						*right* Factor: 2
+
+					*right* Factor: 2
+
+
+
+		*step_4* Expression: $s($n + 2)/2
+			*+* Div: 
+				*left* Mul: 
+					*left* Factor: $s
+						*id* InductionId: $s
+
+					*right* Factor: ($n + 2)
+
+				*right* Factor: 2
+
+
+		*step_5* Expression: frac{($s)⋅($n + 1 + 1)}{2}
+			*+* Div: 
+				*left* Mul: 
+					*left* Factor: ($s)
+					*right* Factor: ($n + 1 + 1)
+
+				*right* Factor: 2
+
+
+
+
+symtable: ['ret', 'sum_0', 'sum_1', 'sum_2']
+parameters: [] ret: ret

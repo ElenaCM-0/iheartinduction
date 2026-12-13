@@ -26,6 +26,7 @@ class IRNodeType(Enum):
     InductionHypothesis = 57
     InductionStep = 58
     InductionEquality = 59
+    InductionId = 60 # Useful for IR print (for debugging)
     # if condition
     Condition = 99
     In = 100
@@ -44,7 +45,6 @@ class IRNodeType(Enum):
     Div = 203
     AddSub = 204
     Summation = 205
-    SummationNoSubs = 223
     Norm = 206
     Transpose = 207
     Power = 208
@@ -131,6 +131,37 @@ class IRNode(object):
         self.la_type = other.la_type
         self.symbols = other.symbols
         self.content = other.content
+
+    def __repr__(self):
+        return self.node_type.name + ': ' + (self.raw_text or '')
+
+    def get_print_node_str(self, depth, label):
+        return '\t'*depth + '*' + label + '*' + str(self)
+
+
+class PrintableNode(object):
+    def get_print_node_str(self, depth, label):
+        children_to_print = self.get_child_list_for_print()
+
+        if not children_to_print:
+            # Base case, no children, print self at current depth
+            return '\t'*depth + '*' + label + '* ' + str(self)
+
+        ret = '\t'*depth + '*' + label + '* ' + str(self) + '\n'
+        for label, child in children_to_print:
+            if hasattr(child, 'get_print_node_str'):
+                ret += child.get_print_node_str(depth + 1, label) + '\n'
+            else:
+                # Allow strange types to be printed
+                ret += '\t'*(depth + 1) + '*' + label + '* ' + str(child) + '\n'
+
+        return ret
+
+        
+
+
+
+
 
 class StmtNode(IRNode):
     def __init__(self, node_type=None, parse_info=None, raw_text=None):
@@ -434,7 +465,7 @@ class BinCompNode(StmtNode):
 ####################################################
 
 
-class ExpressionNode(ExprNode):
+class ExpressionNode(PrintableNode, ExprNode):
     def __init__(self, parse_info=None, raw_text=None):
         super().__init__(IRNodeType.Expression, parse_info=parse_info, raw_text=raw_text)
         self.value = None
@@ -446,6 +477,9 @@ class ExpressionNode(ExprNode):
         else:
             child_node = self.value.get_child(node_type)
         return child_node
+
+    def get_child_list_for_print(self):
+        return [(self.sign or '+', self.value)]
 
 
 class CastNode(ExprNode):
@@ -459,7 +493,7 @@ class CastNode(ExprNode):
             self.la_type = value.la_type
 
 
-class IdNode(ExprNode):
+class IdNode(PrintableNode, ExprNode):
     def __init__(self, main_id='', subs=None, parse_info=None, raw_text=None):
         super().__init__(IRNodeType.Id, parse_info=parse_info, raw_text=raw_text)
         self.name = None
@@ -495,13 +529,20 @@ class IdNode(ExprNode):
         seq_index_node.main_index = self.subs[0]
         return seq_index_node
 
+    def get_child_list_for_print(self):
+        return []
+
 class InductionIdNode(IdNode):
+    def __init__(self, main_id='', subs=None, parse_info=None, raw_text=None):
+        super().__init__(main_id, subs, parse_info, raw_text)
+        self.node_type = IRNodeType.InductionId
+    
     def get_main_id(self):
         return '$'
 
-class AddNode(ExprNode):
-    def __init__(self, left=None, right=None, parse_info=None, raw_text=None):
-        super().__init__(IRNodeType.Add, parse_info=parse_info, raw_text=raw_text)
+class OperationNode(PrintableNode, ExprNode):
+    def __init__(self, node_type, left=None, right=None, parse_info=None, raw_text=None):
+        super().__init__(node_type, parse_info=parse_info, raw_text=raw_text)
         self.left = left
         self.right = right
 
@@ -516,13 +557,10 @@ class AddNode(ExprNode):
                 child_node = self.right.get_child(node_type)
         return child_node
 
+    def get_child_list_for_print(self):
+        return [('left', self.left), ('right', self.right)]
 
-class SubNode(ExprNode):
-    def __init__(self, left=None, right=None, parse_info=None, raw_text=None):
-        super().__init__(IRNodeType.Sub, parse_info=parse_info, raw_text=raw_text)
-        self.left = left
-        self.right = right
-
+class OperationNodeWithChild(OperationNode):
     def get_child(self, node_type):
         if self.left.is_node(node_type):
             child_node = self.left
@@ -534,12 +572,17 @@ class SubNode(ExprNode):
                 child_node = self.right.get_child(node_type)
         return child_node
 
+class AddNode(OperationNodeWithChild):
+    def __init__(self, left=None, right=None, parse_info=None, raw_text=None):
+        super().__init__(IRNodeType.Add, left, right, parse_info=parse_info, raw_text=raw_text)
 
-class AddSubNode(ExprNode):
+class SubNode(OperationNodeWithChild):
+    def __init__(self, left=None, right=None, parse_info=None, raw_text=None):
+        super().__init__(IRNodeType.Sub, left, right, parse_info=parse_info, raw_text=raw_text)
+
+class AddSubNode(OperationNodeWithChild):
     def __init__(self, left=None, right=None, parse_info=None, raw_text=None, op='+-'):
-        super().__init__(IRNodeType.AddSub, parse_info=parse_info, raw_text=raw_text)
-        self.left = left
-        self.right = right
+        super().__init__(IRNodeType.AddSub, left, right, parse_info=parse_info, raw_text=raw_text)
         self.op = op
 
     def split_node(self):
@@ -549,28 +592,14 @@ class AddSubNode(ExprNode):
         sub_node.set_parent(self.parent())
         return [add_node, sub_node]
 
-    def get_child(self, node_type):
-        if self.left.is_node(node_type):
-            child_node = self.left
-        elif self.right.is_node(node_type):
-            child_node = self.right
-        else:
-            child_node = self.left.get_child(node_type)
-            if child_node is None:
-                child_node = self.right.get_child(node_type)
-        return child_node
-
 class MulOpType(Enum):
     # in case there'll be more valid symbols
     MulOpInvalid = -1
     MulOpDot = 0
 
-
-class MulNode(ExprNode):
+class MulNode(OperationNode):
     def __init__(self, left=None, right=None, parse_info=None, raw_text=None, op=MulOpType.MulOpInvalid):
-        super().__init__(IRNodeType.Mul, parse_info=parse_info, raw_text=raw_text)
-        self.left = left
-        self.right = right
+        super().__init__(IRNodeType.Mul, left, right, parse_info=parse_info, raw_text=raw_text)
         self.op = op
 
 
@@ -580,11 +609,9 @@ class DivOpType(Enum):
     DivOpUnicode = 1
 
 
-class DivNode(ExprNode):
+class DivNode(OperationNode):
     def __init__(self, left=None, right=None, parse_info=None, raw_text=None, op=DivOpType.DivOpSlash):
-        super().__init__(IRNodeType.Div, parse_info=parse_info, raw_text=raw_text)
-        self.left = left
-        self.right = right
+        super().__init__(IRNodeType.Div, left, right, parse_info=parse_info, raw_text=raw_text)
         self.op = op
 
 
@@ -630,7 +657,7 @@ class MatrixRowCommasNode(ExprNode):
         self.exp = None
 
 
-class SummationNode(ExprNode):
+class SummationNode(PrintableNode, ExprNode):
     def __init__(self, parse_info=None, raw_text=None):
         super().__init__(IRNodeType.Summation, parse_info=parse_info, raw_text=raw_text)
         self.sub = None
@@ -644,6 +671,17 @@ class SummationNode(ExprNode):
         self.enum_list = None
         self.range = None
         self.no_subindex = False
+
+    def get_child_list_for_print(self):
+        return [
+            ('exp', self.exp),
+            ('cond', self.cond),
+            ('symbols', self.symbols),
+            ('content', self.content),
+            ('enum_list', self.enum_list),
+            ('range', self.range),
+            ('no_subindex', self.no_subindex),
+        ]
 
 
 class OptimizeType(Enum):
@@ -1012,13 +1050,8 @@ class DerivativeNode(ExprNode):
 
 
 ##!HERE##
-class SummationNoSubsNode(IRNode):
-    def __init__(self, cond, sum_expr, parse_info, raw_text):
-        super().__init__(IRNodeType.SummationNoSubs, parse_info=parse_info, raw_text=raw_text)
-        self.cond = cond
-        self.sum_expr = sum_expr
 
-class InductionNode(IRNode):
+class InductionNode(PrintableNode, IRNode):
     def __init__(self, ih, basen, baseproof, step_size, proof, parse_info, raw_text):
         super().__init__(IRNodeType.Induction, parse_info=parse_info, raw_text=raw_text)
         self.ih = ih
@@ -1027,11 +1060,26 @@ class InductionNode(IRNode):
         self.step_size = step_size
         self.proof = proof
 
+    def get_child_list_for_print(self):
+        return [("ih", self.ih), ("basen", self.basen), ("basep", self.basep), ("step_size", self.step_size), ("proof", self.proof)]
+    
+    def __repr__(self):
+        return self.node_type.name + ': '
 
-class ChainEqualityNode(IRNode):
+class ChainEqualityNode(PrintableNode, IRNode):
     def __init__(self, parse_info, raw_text, steps):
         super().__init__(IRNodeType.InductionEquality, parse_info=parse_info, raw_text=raw_text)
         self.steps = steps
+
+    def get_child_list_for_print(self):
+        ret = []
+        for i, step in enumerate(self.steps):
+            ret.append(("step_" + str(i), step))
+        
+        return ret
+
+    def __repr__(self):
+        return self.node_type.name + ': '
 
     def union(self, expressionNode):
         return ChainEqualityNode(self.parse_info, self.raw_text + expressionNode.raw_text, self.steps + [expressionNode])
@@ -1084,7 +1132,7 @@ class MathFuncNode(ExprNode):
             self.parse_info = param.parse_info
 
 
-class FactorNode(ExprNode):
+class FactorNode(PrintableNode, ExprNode):
     def __init__(self, parse_info=None, raw_text=None):
         super().__init__(IRNodeType.Factor, parse_info=parse_info, raw_text=raw_text)
         self.op = None
@@ -1095,6 +1143,18 @@ class FactorNode(ExprNode):
         self.m = None
         self.v = None
         self.s = None
+
+    def get_child_list_for_print(self):
+        if self.op and self.op.node_type == IRNodeType.Summation:
+        # Factor contains a sum, print
+            return [('sum', self.op)]
+
+        if self.id:
+            return [('id', self.id)]
+
+        return []
+
+
 
 
 class DoubleNode(ExprNode):

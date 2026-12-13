@@ -6,7 +6,6 @@ sys.path.append('./')
 from iheartla.la_grammar.LA_ebnf import LA
 from iheartla.la_parser.type_walker import TypeWalker
 import tatsu
-from tatsu.util import asjson
 
 example = '''Proof: Induction(n)
 \tIH:
@@ -50,7 +49,13 @@ class GrammarTest(unittest.TestCase):
             self.fail()
 
         assert node.stat.stmts, "Returned empty statement list"
+        assert len(node.stat.stmts) == 1, "Returned multiple statements in the list"
         assert type(node.stat.stmts[0]).__name__ == 'InductionNode', "Did not return an induction node"
-        for sta in node.stat.stmts:
-            print(sta)
+        induction_nod = node.stat.stmts[0]
+
+        print(induction_nod.get_print_node_str(0, ''))
+
+        print("symtable:", sorted(walker.symtable))
+        print("parameters:", walker.parameters, "ret:", walker.ret_symbol)
+        
         

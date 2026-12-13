@@ -2592,6 +2592,7 @@ class TypeWalker(NodeWalker):
         else:
             ir_node = InductionIdNode(value, parse_info=node.parseinfo)
 
+        ir_node.raw_text = node.text
         node_info.la_type.symbol = value
         ir_node.la_type = node_info.la_type
 
@@ -2602,7 +2603,7 @@ class TypeWalker(NodeWalker):
 
     def walk_Factor(self, node, **kwargs):
         node_info = None
-        ir_node = FactorNode(parse_info=node.parseinfo)
+        ir_node = FactorNode(parse_info=node.parseinfo, raw_text=node.text)
         if node.id0:
             id0_info = self.walk(node.id0, **kwargs)
             if id0_info.ir.node_type == IRNodeType.NumMatrix:
@@ -2613,14 +2614,13 @@ class TypeWalker(NodeWalker):
                 if not la_is_if(**kwargs):  # symbols in sum don't need to be defined before todo:modify
                     if id0 != 'I' and id0 != '$':  # special case
                         new_symbol = filter_symbol(id0)
-                        self.check_sym_existence(new_symbol, get_err_msg_info(id0_info.ir.parse_info,
-                                                                                         "Symbol {} is not defined".format(id0)))
+                        self.check_sym_existence(new_symbol, get_err_msg_info(id0_info.ir.parse_info, "Symbol {} is not defined".format(id0)))
                         # pass  # todo:delete
                     elif id0 == 'I':
                         if 'I' not in self.symtable and not la_is_inside_matrix(**kwargs):
                             assert id0_info.ir.contain_subscript(), get_err_msg_info(id0_info.ir.parse_info, "Identity matrix must have subscript if used outside block matrix")
                 node_info = NodeInfo(id0_info.la_type, id0, id0_info.symbols, id0_info.ir, id0_info.induction_symbols, id0_info.induction_keywords)
-                
+
                 ir_node.id = node_info.ir
         elif node.num:
             node_info = self.walk(node.num, **kwargs)
@@ -2668,7 +2668,7 @@ class TypeWalker(NodeWalker):
         node_type = ScalarType(is_int=True, is_constant=True)
         node_info = NodeInfo(node_type, content=int(value))
         #
-        ir_node = IntegerNode(parse_info=node.parseinfo)
+        ir_node = IntegerNode(parse_info=node.parseinfo, raw_text=node.text)
         ir_node.value = int(value)
         ir_node.la_type = node_info.la_type
         node_info.ir = ir_node
