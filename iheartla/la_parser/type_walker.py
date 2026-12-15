@@ -674,56 +674,58 @@ class TypeWalker(NodeWalker):
                     kwargs[SET_RET_SYMBOL] = True
                 elif type(cur_stat).__name__ not in NON_VALUE_STMTS:
                     # new symbol for return value
-                    self.ret_symbol = "ret"
                     update_ret_type = True
-                    self.is_generate_ret = True
-                    kwargs[LHS] = self.ret_symbol
-                    self.lhs_list.append(self.ret_symbol)
+                    kwargs[LHS] = "ret"
             type_info = self.walk(cur_stat, **kwargs)
             ir_node.vblock[index_list[cur_index]] = type_info.ir  # latex use
             add_to_list_function(type_info.ir)
             if update_ret_type:
+                self.ret_symbol = "ret"
                 self.symtable[self.ret_symbol] = type_info.la_type if not isinstance(type_info.la_type, list) else type_info.la_type[0]
+                self.is_generate_ret = True
+                self.lhs_list.append(self.ret_symbol)
     
         block_node = BlockNode()
         NON_VALUE_STMTS = ('LocalFunc', 'MultiCondExpr', 'Induction')
-        if self.def_use_mode:
-            new_list = []
-            order_list = [-1] * len(stat_list)  # visited order for all statment
-            cnt = 0
-            retries = 0
-            while cnt < len(stat_list):
-                visited_list = [False] * len(stat_list)
-                for cur_index in range(len(stat_list)):
-                    if order_list[cur_index] != -1 or visited_list[cur_index]:
-                        continue
-                    cur_stat = stat_list[cur_index]
-                    self.logger.debug("tried stat:{}, retries:{}".format(cur_stat.text, retries))
-                    # try to parse
-                    self.push_environment()
-                    try:
-                        process_statement(cur_index, lambda ir: new_list.append(ir))
-                        ##!# Update list
-                        order_list[cur_index] = cnt
-                        cnt += 1
-                        retries = 0
-                        self.logger.debug("expr index:{}, stat:{}".format(cnt, cur_stat.text))
-                        break
-                    except AssertionError as e:
-                        self.logger.debug("failed stat:{}".format(cur_stat.text))
-                        retries += 1
-                        visited_list[cur_index] = True
-                        if retries > len(stat_list):
-                            raise e
-                        # parse failed, pop saved env
-                        self.pop_environment()
-                        continue
-            block_node.stmts = new_list
-        else:
+        ir_node.stat = block_node
+        if not self.def_use_mode:
             # previous version
             for index in range(len(stat_list)):
                 process_statement(index, lambda ir: block_node.add_stmt(ir))
-        ir_node.stat = block_node
+
+            return
+
+        new_list = []
+        order_list = [-1] * len(stat_list)  # visited order for all statment
+        cnt = 0
+        retries = 0
+        while cnt < len(stat_list):
+            visited_list = [False] * len(stat_list)
+            for cur_index in range(len(stat_list)):
+                if order_list[cur_index] != -1 or visited_list[cur_index]:
+                    continue
+                cur_stat = stat_list[cur_index]
+                self.logger.debug("tried stat:{}, retries:{}".format(cur_stat.text, retries))
+                # try to parse
+                self.push_environment()
+                try:
+                    process_statement(cur_index, lambda ir: new_list.append(ir))
+                except AssertionError as e:
+                    self.logger.debug("failed stat:{}".format(cur_stat.text))
+                    retries += 1
+                    visited_list[cur_index] = True
+                    if retries > len(stat_list):
+                        raise e
+                    # parse failed, pop saved env
+                    self.pop_environment()
+                    continue
+                ##!# If the node was processed, update lists
+                order_list[cur_index] = cnt
+                cnt += 1
+                retries = 0
+                self.logger.debug("expr index:{}, stat:{}".format(cnt, cur_stat.text))
+                break
+        block_node.stmts = new_list
 
     ###################################################################
     def extract_all_params(self, raw_param_list, **kwargs):
