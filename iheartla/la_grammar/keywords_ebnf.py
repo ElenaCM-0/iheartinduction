@@ -1,4 +1,4 @@
-##!HERE## Add keyword
+##!#HERE# Add keyword
 KEYWORDS = r"""
 BUILTIN_KEYWORDS
     =

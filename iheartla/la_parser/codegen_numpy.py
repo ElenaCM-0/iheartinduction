@@ -552,10 +552,10 @@ class CodeGenNumpy(CodeGen):
             # name convention
             name_convention = {}
             for var in node.symbols:
-                if not self.contain_subscript(var): #!## Trata var como un id, pero no casca si no lo es
-                                                #!## Mira si el id tiene subscript usando la función del nodo
+                if not self.contain_subscript(var): ##!# Trata var como un id, pero no casca si no lo es
+                                                ##!# Mira si el id tiene subscript usando la función del nodo
                     continue
-                var_ids = self.get_id_and_subs(var) #!## Devuelve una lista donde el primer elemento es el id y el segundo lo que tenga en el subscript
+                var_ids = self.get_id_and_subs(var) ##!# Devuelve una lista donde el primer elemento es el id y el segundo lo que tenga en el subscript
                 var_subs = var_ids[1]
                 for var_sub in var_subs:
                     if sub == var_sub:
@@ -564,7 +564,7 @@ class CodeGenNumpy(CodeGen):
                     name_convention[var] = "{}[{}][{}]".format(var_ids[0], var_ids[1][0], var_ids[1][1])
                 else:
                     name_convention[var] = "{}[{}]".format(var_ids[0], var_ids[1][0])
-            self.add_name_conventions(name_convention) #!## Add name conventions to class dict (and some checks). Just a verbose self.name_conventions.update(name_convention)
+            self.add_name_conventions(name_convention) ##!# Add name conventions to class dict (and some checks). Just a verbose self.name_conventions.update(name_convention)
             return name_convention
         
         if node.enum_list:

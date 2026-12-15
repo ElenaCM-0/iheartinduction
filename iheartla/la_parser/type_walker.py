@@ -534,7 +534,7 @@ class TypeWalker(NodeWalker):
         self.main_param.symtable = self.symtable
         self.pre_walk = kwargs['pre_walk'] if 'pre_walk' in kwargs else False
         # self.symtable.clear()
-        self.visualizer.visualize(node)  # visualize #!## Creo que esto no hace nada de nada
+        self.visualizer.visualize(node)  # visualize ##!# Creo que esto no hace nada de nada
         ir_node = StartNode(parse_info=node.parseinfo)
 
         # vblock
@@ -552,7 +552,7 @@ class TypeWalker(NodeWalker):
             if type(vblock).__name__ == 'ParamsBlock':
                 vblock_info = param_ir_list[param_ir_index]
                 param_ir_index += 1
-            elif type(vblock).__name__ == 'Import': #!## It is the same as directive
+            elif type(vblock).__name__ == 'Import': ##!# It is the same as directive
                 directive_node = self.walk(vblock, **kwargs)
                 ir_node.directives.append(directive_node)
                 vblock_list.append(directive_node)
@@ -602,10 +602,10 @@ class TypeWalker(NodeWalker):
             else:
                 self.rhs_raw_str_list.append(vblock_info[0].text)
         ir_node.vblock = vblock_list
-        params_list, stat_list, index_list = ir_node.get_block_list() #!## Mete a params todo lo que no sea una lista, incluyendo induction
+        params_list, stat_list, index_list = ir_node.get_block_list() ##!# Mete a params todo lo que no sea una lista, incluyendo induction
         # check function assignment
         if self.pre_walk:
-            for index in range(len(stat_list)): #!## Este for skippea induction porque está metido en params
+            for index in range(len(stat_list)): ##!# Este for skippea induction porque está metido en params
                 if type(stat_list[index]).__name__ == 'Assignment':
                     # check whether rhs is function type
                     if type(stat_list[index].right[0]).__name__ == 'Expression' and type(stat_list[index].right[0].value).__name__ == 'Factor' and stat_list[index].right[0].value.id0:
@@ -665,6 +665,26 @@ class TypeWalker(NodeWalker):
         self.is_param_block = False
 
     def gen_block_node(self, stat_list, index_list, ir_node, **kwargs):
+        def process_statement(cur_index, add_to_list_function):
+            cur_stat = stat_list[cur_index]
+            update_ret_type = False
+            if cur_index == len(stat_list) - 1:
+                # last statment
+                if type(cur_stat).__name__ == 'Assignment':
+                    kwargs[SET_RET_SYMBOL] = True
+                elif type(cur_stat).__name__ not in NON_VALUE_STMTS:
+                    # new symbol for return value
+                    self.ret_symbol = "ret"
+                    update_ret_type = True
+                    self.is_generate_ret = True
+                    kwargs[LHS] = self.ret_symbol
+                    self.lhs_list.append(self.ret_symbol)
+            type_info = self.walk(cur_stat, **kwargs)
+            ir_node.vblock[index_list[cur_index]] = type_info.ir  # latex use
+            add_to_list_function(type_info.ir)
+            if update_ret_type:
+                self.symtable[self.ret_symbol] = type_info.la_type if not isinstance(type_info.la_type, list) else type_info.la_type[0]
+    
         block_node = BlockNode()
         NON_VALUE_STMTS = ('LocalFunc', 'MultiCondExpr', 'Induction')
         if self.def_use_mode:
@@ -675,62 +695,34 @@ class TypeWalker(NodeWalker):
             while cnt < len(stat_list):
                 visited_list = [False] * len(stat_list)
                 for cur_index in range(len(stat_list)):
-                    if order_list[cur_index] == -1 and not visited_list[cur_index]:
-                        cur_stat = stat_list[cur_index]
-                        self.logger.debug("tried stat:{}, retries:{}".format(cur_stat.text, retries))
-                        # try to parse
-                        self.push_environment()
-                        try:
-                            update_ret_type = False
-                            if cur_index == len(stat_list) - 1:
-                                # last statment
-                                if type(cur_stat).__name__ == 'Assignment':
-                                    kwargs[SET_RET_SYMBOL] = True
-                                elif type(cur_stat).__name__ not in NON_VALUE_STMTS:
-                                    # new symbol for return value
-                                    self.ret_symbol = "ret"
-                                    update_ret_type = True
-                                    self.is_generate_ret = True
-                                    kwargs[LHS] = self.ret_symbol
-                                    self.lhs_list.append(self.ret_symbol)
-                            type_info = self.walk(cur_stat, **kwargs)
-                            ir_node.vblock[index_list[cur_index]] = type_info.ir  # latex use
-                            new_list.append(type_info.ir)
-                            if update_ret_type:
-                                self.symtable[self.ret_symbol] = type_info.la_type if not isinstance(type_info.la_type, list) else type_info.la_type[0]
-                            order_list[cur_index] = cnt
-                            cnt += 1
-                            retries = 0
-                            self.logger.debug("expr index:{}, stat:{}".format(cnt, cur_stat.text))
-                            break
-                        except AssertionError as e:
-                            self.logger.debug("failed stat:{}".format(cur_stat.text))
-                            retries += 1
-                            visited_list[cur_index] = True
-                            if retries > len(stat_list):
-                                raise e
-                            # parse failed, pop saved env
-                            self.pop_environment()
-                            continue
+                    if order_list[cur_index] != -1 or visited_list[cur_index]:
+                        continue
+                    cur_stat = stat_list[cur_index]
+                    self.logger.debug("tried stat:{}, retries:{}".format(cur_stat.text, retries))
+                    # try to parse
+                    self.push_environment()
+                    try:
+                        process_statement(cur_index, lambda ir: new_list.append(ir))
+                        ##!# Update list
+                        order_list[cur_index] = cnt
+                        cnt += 1
+                        retries = 0
+                        self.logger.debug("expr index:{}, stat:{}".format(cnt, cur_stat.text))
+                        break
+                    except AssertionError as e:
+                        self.logger.debug("failed stat:{}".format(cur_stat.text))
+                        retries += 1
+                        visited_list[cur_index] = True
+                        if retries > len(stat_list):
+                            raise e
+                        # parse failed, pop saved env
+                        self.pop_environment()
+                        continue
             block_node.stmts = new_list
         else:
             # previous version
             for index in range(len(stat_list)):
-                update_ret_type = False
-                if index == len(stat_list) - 1:
-                    if type(stat_list[index]).__name__ == 'Assignment':
-                        kwargs[SET_RET_SYMBOL] = True
-                    elif type(stat_list[index]).__name__ not in NON_VALUE_STMTS:
-                        # new symbol for return value
-                        self.ret_symbol = "ret"
-                        update_ret_type = True
-                        kwargs[LHS] = self.ret_symbol
-                        self.lhs_list.append(self.ret_symbol)
-                type_info = self.walk(stat_list[index], **kwargs)
-                ir_node.vblock[index_list[index]] = type_info.ir  # latex use
-                block_node.add_stmt(type_info.ir)
-                if update_ret_type:
-                    self.symtable[self.ret_symbol] = type_info.la_type if not isinstance(type_info.la_type, list) else type_info.la_type[0]
+                process_statement(index, lambda ir: block_node.add_stmt(ir))
         ir_node.stat = block_node
 
     ###################################################################
@@ -1536,16 +1528,16 @@ class TypeWalker(NodeWalker):
 
         child_parse_info = None
         def walk_and_add_to_lists(child):
-            #!## Mark sum prescence
+            ##!# Mark sum prescence
             self.sum_sym_list.append({})
 
-            #!## Create child ir node
+            ##!# Create child ir node
             nonlocal child_parse_info
-            child_parse_info = child.parseinfo #!## Used for error print below
+            child_parse_info = child.parseinfo ##!# Used for error print below
             info = self.walk(child, **kwargs)
             info.ir.set_parent(ir_node)
 
-            #!## Update lists
+            ##!# Update lists
 
             assert info.content not in self.symtable, get_err_msg_info(child_parse_info, "Subscript has been defined")
             self.symtable[info.content] = ScalarType(index_type=False, is_int=True)  # add subscript to symbol table temporarily
@@ -1580,7 +1572,7 @@ class TypeWalker(NodeWalker):
         exp_info = self.walk(node.exp, **kwargs)
         self.symtable[new_id] = exp_info.la_type
 
-        #!## Update ir nodes
+        ##!# Update ir nodes
         ir_node.exp = exp_info.ir
         exp_info.ir.set_parent(ir_node)
         ir_node.copy_info_from(exp_info)
@@ -1590,7 +1582,7 @@ class TypeWalker(NodeWalker):
             self.sum_subs.pop()
             cur_sym_dict = self.sum_sym_list.pop()
             if len(cur_sym_dict) == 0:
-                #!## The sum index is not a subindex in the expression
+                ##!# The sum index is not a subindex in the expression
                 ir_node.no_subindex = True
                 del self.symtable[subs]   # remove subscript from symbol table
                 continue
@@ -1627,14 +1619,14 @@ class TypeWalker(NodeWalker):
             return False
 
         if len(dim_set) >= 1:
-            #!## Dimensions do not need updating
+            ##!# Dimensions do not need updating
             return True 
 
         same_dim_list = self.get_cur_param_data().same_dim_list
         for i in range(len(same_dim_list)):
             for ele in dim_set:
                 if ele in same_dim_list[i]:
-                    #!## Found
+                    ##!# Found
                     same_dim_list[i] = same_dim_list[i].union(dim_set)
                     return True
             
@@ -2099,7 +2091,7 @@ class TypeWalker(NodeWalker):
             # assert len(node.params) == 1, "Not a function"  # never reach
             # return self.make_mul_info(name_info, self.walk(node.params[0], **kwargs))
 
-    ##!HERE## 
+    ##!#HERE# 
     def walk_Proof(self, node, **kwargs):
         return self.walk(node.ind)
 
@@ -2577,7 +2569,7 @@ class TypeWalker(NodeWalker):
                 value = '`' + node.id + '`'
             add_to_used_params(value)
         elif node.induction_value:
-            #!## What type should I return? Scalar type that is an integer, as n always is
+            ##!# What type should I return? Scalar type that is an integer, as n always is
             induction = True
             info = self.walk(node.induction_value)
             node_info = NodeInfo.create_with_induction_info(info, la_type = info.la_type)

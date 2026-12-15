@@ -498,7 +498,7 @@ class IRVisitor(object):
         content = "{}({})".format(name_info.content, ', '.join(params))
         return CodeNodeInfo(content, pre_list)
 
-    ##!HERE##
+    ##!#HERE#
     def visit_induction(self, node, **kwargs):
         pass
 

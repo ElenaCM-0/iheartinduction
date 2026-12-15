@@ -21,7 +21,7 @@ class IRNodeType(Enum):
     If = 53
     Function = 54
     LocalFunc = 55
-    ##!HERE## Add a new type for induction
+    ##!#HERE# Add a new type for induction
     Induction = 56
     InductionHypothesis = 57
     InductionStep = 58
@@ -1049,7 +1049,7 @@ class DerivativeNode(ExprNode):
         self.value = None
 
 
-##!HERE##
+##!#HERE#
 
 class InductionNode(PrintableNode, IRNode):
     def __init__(self, ih, basen, baseproof, step_size, proof, parse_info, raw_text):
