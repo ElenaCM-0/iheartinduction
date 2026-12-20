@@ -50,8 +50,8 @@ if __name__ == '__main__':
     args = arg_parser.parse_args()
     if args.regenerate_grammar:
         la_helper.DEBUG_PARSER = True
-        import iheartla.la_tools.parser_manager
-        iheartla.la_tools.parser_manager.recreate_local_parser_cache()
+        from iheartla.la_tools.parser_manager import recreate_local_parser_cache
+        recreate_local_parser_cache()
     else:
         from iheartla.compiler import show_gui
         from iheartla.la_parser.parser import compile_la_file, ParserTypeEnum

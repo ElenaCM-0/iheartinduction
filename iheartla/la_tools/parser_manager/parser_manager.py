@@ -1,8 +1,8 @@
-from .la_helper import *
-from .la_logger import *
+from ..la_helper import *
+from ..la_logger import *
 if not DEBUG_PARSER:
-    from ..la_local_parsers.init_parser import grammarinitParser, grammarinitModelBuilderSemantics
-    from ..la_local_parsers.default_parser import grammardefaultParser, grammardefaultModelBuilderSemantics
+    from ...la_local_parsers.init_parser import grammarinitParser, grammarinitModelBuilderSemantics
+    from ...la_local_parsers.default_parser import grammardefaultParser, grammardefaultModelBuilderSemantics
 import pickle
 import tatsu
 import time
@@ -16,6 +16,7 @@ import threading
 import shutil
 import regex as re
 from datetime import datetime
+import texts as t
 
 
 class ParserManager(object):
@@ -255,17 +256,18 @@ class ParserFileManager(object):
             print("IO error:{}".format(e))
 
     def gen_parser_code(self, hash_value, extra_dict):
+        def get_option_pattern_string_with_tabs(num_tabs, options, item_surround_1 = "self._pattern('", item_surround_2 = "')"):
+            ret = ''
+            tabs = '    '*num_tabs
+            for item in options:
+                ret += '\n' + tabs + 'with self._option():\n' + tabs + '    ' + item_surround_1 + item + item_surround_2
+
+            return ret
+
         cur_content = self.default_parser_content.replace(self.default_hash_value, hash_value)
         if "ids" in extra_dict:
             id_list = extra_dict["ids"]
-            id_alone_original_rule = r"""class IdentifierAlone(ModelBase):
-    id = None
-    value = None"""
-            id_alone_cur_rule = r"""class IdentifierAlone(ModelBase):
-    const = None
-    id = None
-    value = None"""
-            cur_content = cur_content.replace(id_alone_original_rule, id_alone_cur_rule)
+            cur_content = cur_content.replace(t.id_alone_original_rule, t.id_alone_original_rule + '\nconst = None')
             id_original_rule = r"""@tatsumasu('IdentifierAlone')
     def _identifier_alone_(self):  # noqa
         with self._ifnot():
@@ -285,18 +287,12 @@ class ParserFileManager(object):
             ['id', 'value'],
             []
         )"""
-            choice_list = [f"""
-                        with self._option():
-                            self._pattern('{item}')""".format(item)[1:] for item in id_list]
-            option_list = [f"""
-                                        with self._option():
-                                            self._pattern('{item}')""".format(item)[1:] for item in id_list]
             id_rule = """@tatsumasu('IdentifierAlone')
     def _identifier_alone_(self):  # noqa
         with self._choice():
             with self._option():
                 with self._group():
-                    with self._choice():""" + '\n' + '\n'.join(choice_list) + r"""
+                    with self._choice():""" + get_option_pattern_string_with_tabs(6, id_list) + '\n' + r"""
                         self._error('no available options')
                 self.name_last_node('const')
             with self._option():
@@ -307,7 +303,7 @@ class ParserFileManager(object):
                                 with self._group():
                                     with self._choice():
                                         with self._option():
-                                            self._KEYWORDS_()""" + '\n' + '\n'.join(option_list) + r"""
+                                            self._KEYWORDS_()""" + get_option_pattern_string_with_tabs(10, id_list) + '\n' + r"""
                                         self._error('no available options')
                             self._pattern('[A-Za-z\\p{Ll}\\p{Lu}\\p{Lo}]\\p{M}*')
                             self.name_last_node('value')
@@ -326,15 +322,12 @@ class ParserFileManager(object):
         # new function rules
         if 'funcs' in extra_dict:
             funcs_list = extra_dict["funcs"]
-            choice_list = [f"""
-            with self._option():
-                self._pattern('{item}')""".format(item)[1:] for item in funcs_list]
             funcs_original_rule = r"""@tatsumasu()
     def _func_id_(self):  # noqa
         self._token('!!!')"""
             funcs_rule = """@tatsumasu()
     def _func_id_(self):  # noqa
-        with self._choice():""" + '\n' + '\n'.join(choice_list) + r"""
+        with self._choice():""" + get_option_pattern_string_with_tabs(3, funcs_list) + '\n' + r"""
             self._error('no available options')"""
             cur_content = cur_content.replace(funcs_original_rule, funcs_rule)
         # new packages
@@ -370,12 +363,9 @@ class ParserFileManager(object):
             builtin_original_rule = r"""@tatsumasu()
     def _builtin_operators_(self):  # noqa
         self._predefined_built_operators_()"""
-            choice_list = [f"""
-            with self._option():
-                self._{item}_()""".format(item)[1:] for item in funcs_list]
             funcs_rule = """@tatsumasu()
     def _builtin_operators_(self):  # noqa
-        with self._choice():""" + '\n' + '\n'.join(choice_list) + r"""
+        with self._choice():""" + get_option_pattern_string_with_tabs(3, funcs_list, item_surround_1 = 'self._', item_surround_2 = '_()') + '\n' + r"""
             with self._option():
                 self._predefined_built_operators_()
             self._error('no available options')"""
