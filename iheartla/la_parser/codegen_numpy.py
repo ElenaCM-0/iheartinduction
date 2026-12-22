@@ -151,7 +151,7 @@ class CodeGenNumpy(CodeGen):
         if stat_str == '':
             stat_str = '        pass\n'
         else:
-            stat_str = self.update_prelist_str([stat_str], '    ')
+            stat_str = self.get_str_of_list_with_prefix([stat_str], '    ')
         assign_list = []
         for parameter in self.lhs_list:
             if parameter in self.symtable and self.get_sym_type(parameter) is not None:
@@ -161,7 +161,7 @@ class CodeGenNumpy(CodeGen):
         init_var = ''
         if len(self.module_list) > 0:
             for module in self.module_list:
-                def_struct += self.update_prelist_str([module.frame.struct], '    ')
+                def_struct += self.get_str_of_list_with_prefix([module.frame.struct], '    ')
                 if len(module.params) > 0:
                     init_struct += "        _{} = self.{}({})\n".format(module.name, module.name, ', '.join(module.params))
                 else:
@@ -173,6 +173,7 @@ class CodeGenNumpy(CodeGen):
                    self.get_used_params_content(),
                    ]
         if '' in content:
+            ##!# get_used_params_content puede devolver '', esto lo elimina
             content.remove('')
         end_str = self.local_func_def + def_struct
         if end_str != '':
@@ -494,31 +495,27 @@ class CodeGenNumpy(CodeGen):
         #
         # statements
         stats_content = ""
+        ##V# Aquí se recorre los statemets
         for index in range(len(node.stmts)):
             ret_str = ''
-            if index == len(node.stmts) - 1:
-                if type(node.stmts[index]).__name__ != 'AssignNode':
-                    if type(node.stmts[index]).__name__ == 'LocalFuncNode':
-                        self.visit(node.stmts[index], **kwargs)
-                        continue
+
+            if type(node.stmts[index]).__name__ != 'AssignNode':
+                ##V# I think this is how it is supposed to be handled, check
+                if type(node.stmts[index]).__name__ == 'LocalFuncNode':
+                    self.visit(node.stmts[index], **kwargs)
+                    continue
+                
+                if index == len(node.stmts) - 1:
                     kwargs[LHS] = self.ret_symbol
                     ret_str = "    self." + self.ret_symbol + ' = '
-            else:
-                if type(node.stmts[index]).__name__ != 'AssignNode':
-                    # meaningless
-                    if type(node.stmts[index]).__name__ == 'LocalFuncNode':
-                        self.visit(node.stmts[index], **kwargs)
-                    continue
+
             stat_info = self.visit(node.stmts[index], **kwargs)
             if stat_info.pre_list:
                 stats_content += "".join(stat_info.pre_list)
             stats_content += ret_str + stat_info.content + '\n'
 
-        # content += stats_content
-        # content += '    return ' + self.get_ret_struct()
-        # content += '\n'
-        content = self.get_struct_definition(self.update_prelist_str([content], '    '), stats_content)
-        # content = self.get_struct_definition(self.update_prelist_str([content], '    ')) + '\n'
+        content = self.get_struct_definition(self.get_str_of_list_with_prefix([content], '    '), stats_content)
+        
         # test
         test_function += test_content
         test_function.append('    return {}'.format(', '.join(self.parameters)))
@@ -675,6 +672,27 @@ class CodeGenNumpy(CodeGen):
         content[0] = "    " + content[0]
         return CodeNodeInfo(assign_id, pre_list=["    ".join(content)])
 
+    def visit_induction(self, node, **kwargs):
+        # ih
+        # basen
+        # basep
+        # step_size
+        # proof
+
+        proof = self.visit(node.proof)
+
+    def visit_induction_hypothesis(self, node, **kwargs):
+        pass
+
+    def visit_induction_step(self, node, **kwargs):
+        pass
+
+    def visit_induction_equality(self, node, **kwargs):
+        pass
+
+    def visit_induction_id(self, node, **kwargs):
+        pass
+
     def visit_function(self, node, **kwargs):
         name_info = self.visit(node.name, **kwargs)
         pre_list = []
@@ -712,19 +730,19 @@ class CodeGenNumpy(CodeGen):
         type_checks, doc, param_test_content, test_function, par_des_list, test_par_list = \
             self.get_param_content(main_content, type_declare, test_generated_sym_set, dim_defined_dict)
         if len(type_declare) > 0:
-            content += self.update_prelist_str(type_declare, '    ')
+            content += self.get_str_of_list_with_prefix(type_declare, '    ')
         if dim_content != '':
-            content += self.update_prelist_str([dim_content], '    ')
+            content += self.get_str_of_list_with_prefix([dim_content], '    ')
         type_checks += self.get_dim_check_str()
         type_checks += self.get_arith_dim_check_str()
         if len(type_checks) > 0:
-            type_checks = self.update_prelist_str(type_checks, '    ')
+            type_checks = self.get_str_of_list_with_prefix(type_checks, '    ')
             content += type_checks + '\n'
         ret_list = []
         for cur_index in range(len(node.expr)):
             expr_info = self.visit(node.expr[cur_index], **kwargs)
             if len(expr_info.pre_list) > 0:
-                content += self.update_prelist_str(expr_info.pre_list, "    ")
+                content += self.get_str_of_list_with_prefix(expr_info.pre_list, "    ")
             if node.expr[cur_index].is_node(IRNodeType.MultiConds):
                 ret_list.append('{}_ret'.format(name_info.content))
             else:
@@ -893,7 +911,7 @@ class CodeGenNumpy(CodeGen):
                 for cond in node.cond_list:
                     cond_info = self.visit(cond, **kwargs)
                     for index in range(len(cond_info.content)):
-                        cond_info.content[index] = self.update_prelist_str([cond_info.content[index]], '    ')
+                        cond_info.content[index] = self.get_str_of_list_with_prefix([cond_info.content[index]], '    ')
                     ret += cond_info.pre_list
                     ret += cond_info.content
             else:
@@ -1196,7 +1214,7 @@ class CodeGenNumpy(CodeGen):
         type_info = node
         # visit matrix first
         placeholder = "{}_{}\n".format(self.comment_placeholder, node.parse_info.line)
-        self.comment_dict[placeholder] = self.update_prelist_str([node.raw_text], '    # ')
+        self.comment_dict[placeholder] = self.get_str_of_list_with_prefix([node.raw_text], '    # ')
         content = placeholder
         if node.optimize_param:
             content = ''
@@ -1236,7 +1254,7 @@ class CodeGenNumpy(CodeGen):
                                         content += "    {} = []\n".format(self.get_sym_type(sequence).value_var)
                                 content += "    for {} in range(1, {}+1):\n".format(left_subs[0], self.get_sym_type(sequence).rows)
                                 if right_info.pre_list:
-                                    content += self.update_prelist_str(right_info.pre_list, "    ")
+                                    content += self.get_str_of_list_with_prefix(right_info.pre_list, "    ")
                                 content += "        {}.append(({} - 1, {} - 1))\n".format(self.get_sym_type(sequence).index_var, left_subs[0], left_subs[0])
                                 content += "        {}.append({})\n".format(self.get_sym_type(sequence).value_var, right_info.content)
                                 content += "    self.{} = scipy.sparse.coo_matrix(({}, np.asarray({}).T), shape=({}, {}))\n".format(sequence,
@@ -1257,7 +1275,7 @@ class CodeGenNumpy(CodeGen):
                             content = ""
                             content += "    for {} in range(1, {}+1):\n".format(left_subs[0], self.get_sym_type(sequence).rows)
                             if right_info.pre_list:
-                                content += self.update_prelist_str(right_info.pre_list, "    ")
+                                content += self.get_str_of_list_with_prefix(right_info.pre_list, "    ")
                             content += "        self.{}[{}-1][{}-1] = {}".format(sequence, left_subs[0], left_subs[0], right_info.content)
                         else:
                             for right_var in type_info.symbols:
@@ -1275,7 +1293,7 @@ class CodeGenNumpy(CodeGen):
                             content += "    for {} in range(1, {}+1):\n".format(left_subs[0], self.get_sym_type(sequence).rows)
                             content += "        for {} in range(1, {}+1):\n".format(left_subs[1], self.get_sym_type(sequence).cols)
                             if right_info.pre_list:
-                                content += self.update_prelist_str(right_info.pre_list, "        ")
+                                content += self.get_str_of_list_with_prefix(right_info.pre_list, "        ")
                             content += "        " + right_exp
                             # content += '\n'
                     elif len(left_subs) == 1: # sequence only
@@ -1305,7 +1323,7 @@ class CodeGenNumpy(CodeGen):
                             content += "    self.{} = np.zeros({})\n".format(sequence, self.get_sym_type(sequence).rows)
                             content += "    for {} in range(1, {}+1):\n".format(left_subs[0], self.get_sym_type(sequence).rows)
                         if right_info.pre_list:
-                            content += self.update_prelist_str(right_info.pre_list, "    ")
+                            content += self.get_str_of_list_with_prefix(right_info.pre_list, "    ")
                         content += "    " + right_exp
                 #
                 else:

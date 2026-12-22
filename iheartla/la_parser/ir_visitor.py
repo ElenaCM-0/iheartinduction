@@ -295,7 +295,7 @@ class IRVisitor(object):
 
     def visit(self, node, **kwargs):
         type_func = {
-            # base
+            # basetype_func
             IRNodeType.Id: "visit_id",
             IRNodeType.Double: "visit_double",
             IRNodeType.Fraction: "visit_fraction",
@@ -369,7 +369,11 @@ class IRVisitor(object):
             IRNodeType.SetType: "visit_set_type",
             IRNodeType.ScalarType: "visit_scalar_type",
             IRNodeType.FunctionType: "visit_function_type",
-            IRNodeType.InductionType: "visit_induction",
+            IRNodeType.Induction: "visit_induction",
+            IRNodeType.InductionHypothesis: "visit_induction_hypothesis",
+            IRNodeType.InductionStep: "visit_induction_step",
+            IRNodeType.InductionEquality: "visit_induction_equality",
+            IRNodeType.InductionId: "visit_induction_id",
             # derivatives
             IRNodeType.Import: "visit_import",
         }
@@ -498,10 +502,6 @@ class IRVisitor(object):
         content = "{}({})".format(name_info.content, ', '.join(params))
         return CodeNodeInfo(content, pre_list)
 
-    ##!#HERE#
-    def visit_induction(self, node, **kwargs):
-        pass
-
     def visit_local_func(self, node, **kwargs):
         pass
 
@@ -613,6 +613,22 @@ class IRVisitor(object):
     def visit_if(self, node, **kwargs):
         pass
 
+    ##!#HERE#
+    def visit_induction(self, node, **kwargs):
+        pass
+
+    def visit_induction_hypothesis(self, node, **kwargs):
+        pass
+
+    def visit_induction_step(self, node, **kwargs):
+        pass
+
+    def visit_induction_equality(self, node, **kwargs):
+        pass
+
+    def visit_induction_id(self, node, **kwargs):
+        pass
+
     ####################################################
     def visit_import(self, node, **kwargs):
         pass
@@ -655,13 +671,13 @@ class IRVisitor(object):
                 check_list.append("{} == {}".format(cur_list[0], cur_list[cur_index]))
         return check_list
 
-    def update_prelist_str(self, pre_list, prefix):
+    def get_str_of_list_with_prefix(self, pre_list, prefix):
         lines = []
-        for line in pre_list:
-            split_list = line.split('\n')
-            for split in split_list:
-                if split != '':
-                    lines.append(split)
+        for element in pre_list:
+            lines_from_split = element.split('\n')
+            for line in lines_from_split:
+                if line != '':
+                    lines.append(line)
         return prefix + "\n{}".format(prefix).join(lines) + '\n'
 
     def convert_bound_symbol(self, name):

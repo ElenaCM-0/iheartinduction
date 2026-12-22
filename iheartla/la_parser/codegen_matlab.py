@@ -181,7 +181,7 @@ class CodeGenMatlab(CodeGen):
         init_var = ''
         if len(self.module_list) > 0:
             for module in self.module_list:
-                def_struct += self.update_prelist_str([module.frame.struct], '    ')
+                def_struct += self.get_str_of_list_with_prefix([module.frame.struct], '    ')
                 if len(module.params) > 0:
                     init_struct += "    {}_ = {}({});\n".format(module.name, module.name,
                                                                         ', '.join(module.params))
@@ -737,13 +737,13 @@ class CodeGenMatlab(CodeGen):
         test_content += param_test_content
         #
         if len(type_declare) > 0:
-            content += self.update_prelist_str(type_declare, '    ')
+            content += self.get_str_of_list_with_prefix(type_declare, '    ')
         if dim_content != '':
-            content += self.update_prelist_str([dim_content], '    ')
+            content += self.get_str_of_list_with_prefix([dim_content], '    ')
         type_checks += self.get_dim_check_str()
         type_checks += self.get_arith_dim_check_str()
         if len(type_checks) > 0:
-            type_checks = self.update_prelist_str(type_checks, '    ')
+            type_checks = self.get_str_of_list_with_prefix(type_checks, '    ')
             content += type_checks + '\n'
         name_list = []
         for cur_index in range(len(node.expr)):
@@ -751,7 +751,7 @@ class CodeGenMatlab(CodeGen):
             name_list.append(cur_ret_name)
             expr_info = self.visit(node.expr[cur_index], **kwargs)
             if len(expr_info.pre_list) > 0:
-                content += self.update_prelist_str(expr_info.pre_list, "    ")
+                content += self.get_str_of_list_with_prefix(expr_info.pre_list, "    ")
             if not node.expr[0].is_node(IRNodeType.MultiConds):
                 content += '        {} = {};\n'.format(cur_ret_name, expr_info.content)
         content += '    end\n\n'
@@ -905,7 +905,7 @@ class CodeGenMatlab(CodeGen):
                 for cond in node.cond_list:
                     cond_info = self.visit(cond, **kwargs)
                     for index in range(len(cond_info.content)):
-                        cond_info.content[index] = self.update_prelist_str([cond_info.content[index]], '    ')
+                        cond_info.content[index] = self.get_str_of_list_with_prefix([cond_info.content[index]], '    ')
                     ret += cond_info.pre_list
                     ret += cond_info.content
             else:
@@ -1230,7 +1230,7 @@ class CodeGenMatlab(CodeGen):
         type_info = node
         # visit matrix first
         placeholder = "{}_{}\n".format(self.comment_placeholder, node.parse_info.line)
-        self.comment_dict[placeholder] = self.update_prelist_str([node.raw_text], '    % ')
+        self.comment_dict[placeholder] = self.get_str_of_list_with_prefix([node.raw_text], '    % ')
         content = placeholder
         if node.optimize_param:
             content = ''
@@ -1272,7 +1272,7 @@ class CodeGenMatlab(CodeGen):
                                     content += "    {} = zeros(1,0);\n".format(self.get_sym_type(sequence).value_var)
                                 content += "    for {} = 1:{}\n".format(left_subs[0], self.get_sym_type(sequence).rows)
                                 if right_info.pre_list:
-                                    content += self.update_prelist_str(right_info.pre_list, "    ")
+                                    content += self.get_str_of_list_with_prefix(right_info.pre_list, "    ")
                                 # https://www.mathworks.com/matlabcentral/answers/392985-why-does-is-take-o-n-2-to-append-elements-in-matlab-when-it-takes-o-n-amortized-time-in-theory#comment_1520858
                                 content += "        {}(1:2,end+1) = [{};{}];\n".format(self.get_sym_type(sequence).index_var, left_subs[0], left_subs[0])
                                 content += "        {}(end+1) = {};\n".format(self.get_sym_type(sequence).value_var, right_info.content)
@@ -1295,7 +1295,7 @@ class CodeGenMatlab(CodeGen):
                             content = ""
                             content += "    for {} = 1:{}\n".format(left_subs[0], self.get_sym_type(sequence).rows)
                             if right_info.pre_list:
-                                content += self.update_prelist_str(right_info.pre_list, "    ")
+                                content += self.get_str_of_list_with_prefix(right_info.pre_list, "    ")
                             content += "        {}({}, {}) = {};\n".format(sequence, left_subs[0], left_subs[0], right_info.content)
                             content += "    end\n"
                         else:
@@ -1313,7 +1313,7 @@ class CodeGenMatlab(CodeGen):
                             content += "    for {} = 1:{}\n".format(left_subs[0], self.get_sym_type(sequence).rows)
                             content += "        for {} = 1:{}\n".format(left_subs[1], self.get_sym_type(sequence).cols)
                             if right_info.pre_list:
-                                content += self.update_prelist_str(right_info.pre_list, "        ")
+                                content += self.get_str_of_list_with_prefix(right_info.pre_list, "        ")
                             content += "        " + right_exp + ';\n'
                             content += "        end\n"
                             content += "    end\n"
@@ -1349,7 +1349,7 @@ class CodeGenMatlab(CodeGen):
                             content += "    {} = zeros({},1);\n".format(sequence, self.get_sym_type(sequence).rows)
                             content += "    for {} = 1:{}\n".format(left_subs[0], self.get_sym_type(sequence).rows)
                         if right_info.pre_list:
-                            content += self.update_prelist_str(right_info.pre_list, "    ")
+                            content += self.get_str_of_list_with_prefix(right_info.pre_list, "    ")
                         content += "    " + right_exp+";\n"
                         content += "    end\n"
                 #

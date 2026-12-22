@@ -65,7 +65,8 @@ class VarData(object):
         self.ret = ret
 
 
-def get_codegen(parser_type):
+def get_codegen(parser
+                ype):
     if parser_type not in _codegen_dict:
         if parser_type == ParserTypeEnum.LATEX:
             gen = CodeGenLatex()
@@ -84,27 +85,25 @@ def get_codegen(parser_type):
         _codegen_dict[parser_type] = gen
     return _codegen_dict[parser_type]
 
-
-def walk_model(parser_type, type_walker, node_info, func_name=None, struct=False, class_only=False):
+def walk_model_frame(parser_type, type_walker, node_info, func_name=None, class_only=False):
     gen = get_codegen(parser_type)
     #
     gen.init_type(type_walker, func_name)
     gen.class_only = class_only
-    code_frame = gen.visit_code(node_info)
-    if parser_type != ParserTypeEnum.LATEX:  # print once
-        gen.print_symbols()
-    if struct:
-        return code_frame
-    return code_frame.get_code()
-
-def walk_model_frame(parser_type, type_walker, node_info, func_name=None):
-    gen = get_codegen(parser_type)
-    #
-    gen.init_type(type_walker, func_name)
+    ##V# Aquí es donde llama al primer visit
     code_frame = gen.visit_code(node_info)
     if parser_type != ParserTypeEnum.LATEX:  # print once
         gen.print_symbols()
     return code_frame
+
+##V# Parece que es la entrada al trabajo duro, después de haber hecho parse_ir_node, le pasan el resultado a esta función
+##!# He sido yo la que ha combinado esta función con la anterior, la única diferencia es que la anterior no recibía class_only como parámetro ni la setteaba
+def walk_model(parser_type, type_walker, node_info, func_name=None, struct=False, class_only=False):
+    code_frame = walk_model_frame(parser_type, type_walker, node_info, func_name, class_only)
+    
+    if struct:
+        return code_frame
+    return code_frame.get_code()
 
 if getattr(sys, 'frozen', False):
     # We are running in a bundle.

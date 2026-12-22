@@ -225,7 +225,7 @@ class CodeGenEigen(CodeGen):
                 if not self.symtable[parameter].is_function():
                     item_list.append("    {} {};".format(self.get_ctype(self.get_sym_type(parameter)), parameter))
             for module in self.module_list:
-                def_struct += self.update_prelist_str([module.frame.struct], '    ')
+                def_struct += self.get_str_of_list_with_prefix([module.frame.struct], '    ')
                 declare_modules += "    {} _{};\n".format(module.name, module.name)
                 if len(module.params) > 0:
                     init_struct_list.append("    _{}({})".format(module.name, ', '.join(module.params)))
@@ -612,9 +612,9 @@ class CodeGenEigen(CodeGen):
 
         # content += stats_content
         # content += '\n}\n'
-        content = self.get_struct_definition(self.update_prelist_str([pre_content], '    '),
-                                             self.update_prelist_str([content], '    '),
-                                             self.update_prelist_str([stats_content], '    '))
+        content = self.get_struct_definition(self.get_str_of_list_with_prefix([pre_content], '    '),
+                                             self.get_str_of_list_with_prefix([content], '    '),
+                                             self.get_str_of_list_with_prefix([stats_content], '    '))
         # return value
         # ret_value = self.get_ret_struct()
         # content += '    return ' + ret_value + ';'
@@ -784,7 +784,7 @@ class CodeGenEigen(CodeGen):
         # get dimension content
         dim_defined_dict, test_content, dim_content = self.gen_dim_content(name_info.content)
         if dim_content != '':
-            content += self.update_prelist_str([dim_content], '    ')
+            content += self.get_str_of_list_with_prefix([dim_content], '    ')
         #
         main_declaration = []
         # Handle sequences first
@@ -796,17 +796,17 @@ class CodeGenEigen(CodeGen):
         type_checks += self.get_dim_check_str()
         type_checks += self.get_arith_dim_check_str()
         if len(type_checks) > 0:
-            type_checks = self.update_prelist_str(type_checks, '    ')
+            type_checks = self.get_str_of_list_with_prefix(type_checks, '    ')
             content += type_checks + '\n'
         expr_info = self.visit(node.expr[0], **kwargs)
         if node.expr[0].is_node(IRNodeType.MultiConds):
             content += '        {} {}_ret;\n'.format(self.get_ctype(node.expr[0].la_type), name_info.content)
             if len(expr_info.pre_list) > 0:
-                content += self.update_prelist_str(expr_info.pre_list, "    ")
+                content += self.get_str_of_list_with_prefix(expr_info.pre_list, "    ")
             content += '        return {}_ret;'.format(name_info.content)
         else:
             if len(expr_info.pre_list) > 0:
-                content += self.update_prelist_str(expr_info.pre_list, "    ")
+                content += self.get_str_of_list_with_prefix(expr_info.pre_list, "    ")
             content += '        return ' + expr_info.content + ';'
         content += '    \n    }\n'
         self.local_func_def += content
@@ -971,7 +971,7 @@ class CodeGenEigen(CodeGen):
                 for cond in node.cond_list:
                     cond_info = self.visit(cond, **kwargs)
                     for index in range(len(cond_info.content)):
-                        cond_info.content[index] = self.update_prelist_str([cond_info.content[index]], '    ')
+                        cond_info.content[index] = self.get_str_of_list_with_prefix([cond_info.content[index]], '    ')
                     ret += cond_info.pre_list
                     ret += cond_info.content
             else:
@@ -1355,7 +1355,7 @@ class CodeGenEigen(CodeGen):
         type_info = node
         # visit matrix first
         placeholder = "{}_{}\n".format(self.comment_placeholder, node.parse_info.line)
-        self.comment_dict[placeholder] = self.update_prelist_str([node.raw_text], '    // ')
+        self.comment_dict[placeholder] = self.get_str_of_list_with_prefix([node.raw_text], '    // ')
         content = placeholder
         if node.optimize_param:
             pass
@@ -1390,7 +1390,7 @@ class CodeGenEigen(CodeGen):
                                                                                          self.get_sym_type(sequence).rows,
                                                                                          left_subs[0])
                                 if right_info.pre_list:
-                                    content += self.update_prelist_str(right_info.pre_list, "    ")
+                                    content += self.get_str_of_list_with_prefix(right_info.pre_list, "    ")
                                 content += '        tripletList_{}.push_back(Eigen::Triplet<double>({}-1, {}-1, {}));\n'.format(
                                     sequence, left_subs[0], left_subs[0], right_info.content)
                                 content += "    }\n"
@@ -1424,7 +1424,7 @@ class CodeGenEigen(CodeGen):
                                                                                      self.get_sym_type(sequence).rows,
                                                                                      left_subs[0])
                             if right_info.pre_list:
-                                content += self.update_prelist_str(right_info.pre_list, "    ")
+                                content += self.get_str_of_list_with_prefix(right_info.pre_list, "    ")
                             content += "        {}({}-1, {}-1) = {};\n".format(sequence, left_subs[0], left_subs[0],
                                                                                right_info.content)
                             content += "    }"
@@ -1455,7 +1455,7 @@ class CodeGenEigen(CodeGen):
                                                                                          self.get_sym_type(sequence).cols,
                                                                                          left_subs[1])
                             if right_info.pre_list:
-                                content += self.update_prelist_str(right_info.pre_list, "        ")
+                                content += self.get_str_of_list_with_prefix(right_info.pre_list, "        ")
                             content += "        " + right_exp + ";\n"
                             content += "        }\n"
                             content += "    }\n"
@@ -1485,7 +1485,7 @@ class CodeGenEigen(CodeGen):
                                                                                      self.get_sym_type(sequence).rows,
                                                                                      left_subs[0])
                         if right_info.pre_list:
-                            content += self.update_prelist_str(right_info.pre_list, "    ")
+                            content += self.get_str_of_list_with_prefix(right_info.pre_list, "    ")
                         if not node.right[cur_index].is_node(IRNodeType.MultiConds):
                             content += "    " + right_exp + ";\n"
                         content += '    }\n'

@@ -16,6 +16,7 @@ class CodeFrame(object):
         self.post_str = ''
         self.pre_block = ''
 
+    ##V# Fijarse aquí para ver qué datos hay que rellenar en la función de visit_***
     def get_code(self):
         content = ''
         if self.parse_type == ParserTypeEnum.EIGEN:

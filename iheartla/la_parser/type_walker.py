@@ -2107,6 +2107,7 @@ class TypeWalker(NodeWalker):
         assert basep_info.induction_keywords == set(),  get_err_msg_info(node.parseinfo, "The base case proof should not have any keywords")
     
         step_size_info = self.walk(node.step_size)
+
         proof_info = self.walk(node.proof)
         # Check that the proof is syntactly correct
         assert 'n' in proof_info.induction_symbols,  get_err_msg_info(node.parseinfo, "$n should be in the induction proof")
