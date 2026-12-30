@@ -1,0 +1,24 @@
+ElementSets, BoundaryMatrices, UnsignedBoundaryMatrices, NonZeros, IndicatorVector  from MeshConnectivity
+
+M : FaceMesh 
+
+V, E, F = ElementSets( M )
+`∂⁰`, `∂¹` = BoundaryMatrices(M) 
+`B⁰`, `B¹` = UnsignedBoundaryMatrices(M)
+`B⁰ᵀ` = `B⁰`ᵀ
+`B¹ᵀ` = `B¹`ᵀ
+
+Vertices(S) = S₁ where S: CellularSet
+Edges(S)    = S₂ where S: CellularSet 
+Faces(S)    = S₃ where S: CellularSet
+ 
+Vertices(f) = vertexset(NonZeros(`B⁰` (`B¹` IndicatorVector({f})))) where f ∈ F
+Vertices(G) = vertexset(NonZeros(`B⁰` (`B¹` IndicatorVector(G)))) where G ⊂ F
+Vertices(e) = vertexset(NonZeros(`B⁰` IndicatorVector({e}))) where e ∈ E
+Vertices(H) = vertexset(NonZeros(`B⁰` IndicatorVector(H))) where H ⊂ E
+ 
+Edges(v) = edgeset(NonZeros(`B⁰ᵀ` IndicatorVector({v}))) where v ∈ V
+Edges(f) = edgeset(NonZeros(`B¹` IndicatorVector({f}))) where f ∈ F
+
+Faces(v) = faceset(NonZeros(`B¹ᵀ` (`B⁰ᵀ` IndicatorVector({v})))) where v ∈ V
+Faces(e) = faceset(NonZeros(`B¹ᵀ` IndicatorVector({e}))) where e ∈ E

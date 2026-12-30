@@ -1,0 +1,1025 @@
+{
+ "id": "t_set_02",
+ "src": "f(U) = sequence(U, {5}) where U_i ⊂ V\n                    g(U) = ∪_i U_i where U_i ⊂ V\n                    z = 1\n                    where\n                    V ∈ {ℤ}",
+ "parses": [
+  {
+   "kind": "init",
+   "config": null,
+   "text": "f(U) = sequence(U, {5}) where U_i ⊂ V\n                    g(U) = ∪_i U_i where U_i ⊂ V\n                    z = 1\n                    where\n                    V ∈ {ℤ}",
+   "ast": {
+    "_": "Start",
+    "@": [
+     0,
+     166
+    ],
+    "vblock": [
+     {
+      "_": "Statements",
+      "@": [
+       0,
+       37
+      ],
+      "stat": {
+       "_": "LocalFunc",
+       "@": [
+        0,
+        37
+       ],
+       "def_p": "(",
+       "def_s": null,
+       "name": {
+        "_": "IdentifierAlone",
+        "@": [
+         0,
+         1
+        ],
+        "id": null,
+        "value": "f"
+       },
+       "op": "=",
+       "defs": [
+        {
+         "_": "WhereCondition",
+         "@": [
+          30,
+          37
+         ],
+         "attrib": null,
+         "belong": null,
+         "desc": null,
+         "subset": "⊂",
+         "type": {
+          "_": "MappingType",
+          "@": [
+           36,
+           37
+          ],
+          "s": {
+           "_": "IdentifierAlone",
+           "@": [
+            36,
+            37
+           ],
+           "id": null,
+           "value": "V"
+          }
+         },
+         "id": [
+          {
+           "_": "IdentifierSubscript",
+           "@": [
+            30,
+            33
+           ],
+           "left": {
+            "_": "IdentifierAlone",
+            "@": [
+             30,
+             31
+            ],
+            "id": null,
+            "value": "U"
+           },
+           "right": [
+            {
+             "_": "IdentifierAlone",
+             "@": [
+              32,
+              33
+             ],
+             "id": null,
+             "value": "i"
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       "expr": [
+        {
+         "_": "Expression",
+         "@": [
+          7,
+          23
+         ],
+         "sign": null,
+         "value": {
+          "_": "Factor",
+          "@": [
+           7,
+           23
+          ],
+          "op": {
+           "_": "ElementConvertFunc",
+           "@": [
+            7,
+            23
+           ],
+           "e": null,
+           "es": null,
+           "f": null,
+           "fs": null,
+           "s": null,
+           "se": "sequence",
+           "t": null,
+           "ts": null,
+           "tu": null,
+           "v": null,
+           "vs": null,
+           "params": [
+            {
+             "_": "Expression",
+             "@": [
+              16,
+              17
+             ],
+             "sign": null,
+             "value": {
+              "_": "Factor",
+              "@": [
+               16,
+               17
+              ],
+              "id0": {
+               "_": "IdentifierAlone",
+               "@": [
+                16,
+                17
+               ],
+               "id": null,
+               "value": "U"
+              }
+             }
+            },
+            {
+             "_": "Expression",
+             "@": [
+              19,
+              22
+             ],
+             "sign": null,
+             "value": {
+              "_": "Factor",
+              "@": [
+               19,
+               22
+              ],
+              "s": {
+               "_": "Set",
+               "@": [
+                19,
+                22
+               ],
+               "exp": [
+                {
+                 "_": "Expression",
+                 "@": [
+                  20,
+                  21
+                 ],
+                 "sign": null,
+                 "value": {
+                  "_": "Factor",
+                  "@": [
+                   20,
+                   21
+                  ],
+                  "num": {
+                   "_": "Integer",
+                   "@": [
+                    20,
+                    21
+                   ],
+                   "value": [
+                    "5"
+                   ]
+                  }
+                 }
+                }
+               ]
+              }
+             }
+            }
+           ],
+           "separators": [
+            ","
+           ]
+          }
+         }
+        }
+       ],
+       "extra": [],
+       "params": [
+        {
+         "_": "IdentifierAlone",
+         "@": [
+          2,
+          3
+         ],
+         "id": null,
+         "value": "U"
+        }
+       ],
+       "separators": []
+      }
+     },
+     {
+      "_": "Statements",
+      "@": [
+       58,
+       86
+      ],
+      "stat": {
+       "_": "LocalFunc",
+       "@": [
+        58,
+        86
+       ],
+       "def_p": "(",
+       "def_s": null,
+       "name": {
+        "_": "IdentifierAlone",
+        "@": [
+         58,
+         59
+        ],
+        "id": null,
+        "value": "g"
+       },
+       "op": "=",
+       "defs": [
+        {
+         "_": "WhereCondition",
+         "@": [
+          79,
+          86
+         ],
+         "attrib": null,
+         "belong": null,
+         "desc": null,
+         "subset": "⊂",
+         "type": {
+          "_": "MappingType",
+          "@": [
+           85,
+           86
+          ],
+          "s": {
+           "_": "IdentifierAlone",
+           "@": [
+            85,
+            86
+           ],
+           "id": null,
+           "value": "V"
+          }
+         },
+         "id": [
+          {
+           "_": "IdentifierSubscript",
+           "@": [
+            79,
+            82
+           ],
+           "left": {
+            "_": "IdentifierAlone",
+            "@": [
+             79,
+             80
+            ],
+            "id": null,
+            "value": "U"
+           },
+           "right": [
+            {
+             "_": "IdentifierAlone",
+             "@": [
+              81,
+              82
+             ],
+             "id": null,
+             "value": "i"
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       "expr": [
+        {
+         "_": "Expression",
+         "@": [
+          65,
+          72
+         ],
+         "sign": null,
+         "value": {
+          "_": "Factor",
+          "@": [
+           65,
+           72
+          ],
+          "op": {
+           "_": "Summation",
+           "@": [
+            65,
+            72
+           ],
+           "cond": null,
+           "exp": {
+            "_": "Factor",
+            "@": [
+             69,
+             72
+            ],
+            "id0": {
+             "_": "IdentifierSubscript",
+             "@": [
+              69,
+              72
+             ],
+             "left": {
+              "_": "IdentifierAlone",
+              "@": [
+               69,
+               70
+              ],
+              "id": null,
+              "value": "U"
+             },
+             "right": [
+              {
+               "_": "IdentifierAlone",
+               "@": [
+                71,
+                72
+               ],
+               "id": null,
+               "value": "i"
+              }
+             ]
+            }
+           },
+           "id": null,
+           "lower": null,
+           "range": null,
+           "sign": null,
+           "sub": {
+            "_": "IdentifierAlone",
+            "@": [
+             67,
+             68
+            ],
+            "id": null,
+            "value": "i"
+           },
+           "u": "∪",
+           "upper": null,
+           "enum": [],
+           "extra": []
+          }
+         }
+        }
+       ],
+       "extra": [],
+       "params": [
+        {
+         "_": "IdentifierAlone",
+         "@": [
+          60,
+          61
+         ],
+         "id": null,
+         "value": "U"
+        }
+       ],
+       "separators": []
+      }
+     },
+     {
+      "_": "Statements",
+      "@": [
+       107,
+       112
+      ],
+      "stat": {
+       "_": "Assignment",
+       "@": [
+        107,
+        112
+       ],
+       "op": "=",
+       "left": [
+        {
+         "_": "IdentifierAlone",
+         "@": [
+          107,
+          108
+         ],
+         "id": null,
+         "value": "z"
+        }
+       ],
+       "right": [
+        {
+         "_": "Expression",
+         "@": [
+          111,
+          112
+         ],
+         "sign": null,
+         "value": {
+          "_": "Factor",
+          "@": [
+           111,
+           112
+          ],
+          "num": {
+           "_": "Integer",
+           "@": [
+            111,
+            112
+           ],
+           "value": [
+            "1"
+           ]
+          }
+         }
+        }
+       ]
+      }
+     },
+     {
+      "_": "ParamsBlock",
+      "@": [
+       133,
+       166
+      ],
+      "annotation": "where",
+      "conds": {
+       "_": "WhereConditions",
+       "@": [
+        159,
+        166
+       ],
+       "value": [
+        {
+         "_": "WhereCondition",
+         "@": [
+          159,
+          166
+         ],
+         "attrib": null,
+         "belong": "∈",
+         "desc": null,
+         "subset": null,
+         "type": {
+          "_": "SetType",
+          "@": [
+           163,
+           166
+          ],
+          "type": [
+           "ℤ"
+          ]
+         },
+         "id": [
+          {
+           "_": "IdentifierAlone",
+           "@": [
+            159,
+            160
+           ],
+           "id": null,
+           "value": "V"
+          }
+         ]
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "kind": "default",
+   "config": {
+    "ids": [],
+    "funcs": [
+     "`f`",
+     "`g`",
+     "f",
+     "g"
+    ],
+    "builtins": [],
+    "rename": {},
+    "const_e": false
+   },
+   "text": "f(U) = sequence(U, {5}) where U_i ⊂ V\n                    g(U) = ∪_i U_i where U_i ⊂ V\n                    z = 1\n                    where\n                    V ∈ {ℤ}",
+   "ast": {
+    "_": "Start",
+    "@": [
+     0,
+     166
+    ],
+    "vblock": [
+     {
+      "_": "Statements",
+      "@": [
+       0,
+       37
+      ],
+      "stat": {
+       "_": "LocalFunc",
+       "@": [
+        0,
+        37
+       ],
+       "def_p": "(",
+       "def_s": null,
+       "name": {
+        "_": "IdentifierAlone",
+        "@": [
+         0,
+         1
+        ],
+        "id": null,
+        "value": "f"
+       },
+       "op": "=",
+       "defs": [
+        {
+         "_": "WhereCondition",
+         "@": [
+          30,
+          37
+         ],
+         "attrib": null,
+         "belong": null,
+         "desc": null,
+         "subset": "⊂",
+         "type": {
+          "_": "MappingType",
+          "@": [
+           36,
+           37
+          ],
+          "s": {
+           "_": "IdentifierAlone",
+           "@": [
+            36,
+            37
+           ],
+           "id": null,
+           "value": "V"
+          }
+         },
+         "id": [
+          {
+           "_": "IdentifierSubscript",
+           "@": [
+            30,
+            33
+           ],
+           "left": {
+            "_": "IdentifierAlone",
+            "@": [
+             30,
+             31
+            ],
+            "id": null,
+            "value": "U"
+           },
+           "right": [
+            {
+             "_": "IdentifierAlone",
+             "@": [
+              32,
+              33
+             ],
+             "id": null,
+             "value": "i"
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       "expr": [
+        {
+         "_": "Expression",
+         "@": [
+          7,
+          23
+         ],
+         "sign": null,
+         "value": {
+          "_": "Factor",
+          "@": [
+           7,
+           23
+          ],
+          "op": {
+           "_": "ElementConvertFunc",
+           "@": [
+            7,
+            23
+           ],
+           "e": null,
+           "es": null,
+           "f": null,
+           "fs": null,
+           "s": null,
+           "se": "sequence",
+           "t": null,
+           "ts": null,
+           "tu": null,
+           "v": null,
+           "vs": null,
+           "params": [
+            {
+             "_": "Expression",
+             "@": [
+              16,
+              17
+             ],
+             "sign": null,
+             "value": {
+              "_": "Factor",
+              "@": [
+               16,
+               17
+              ],
+              "id0": {
+               "_": "IdentifierAlone",
+               "@": [
+                16,
+                17
+               ],
+               "id": null,
+               "value": "U"
+              }
+             }
+            },
+            {
+             "_": "Expression",
+             "@": [
+              19,
+              22
+             ],
+             "sign": null,
+             "value": {
+              "_": "Factor",
+              "@": [
+               19,
+               22
+              ],
+              "s": {
+               "_": "Set",
+               "@": [
+                19,
+                22
+               ],
+               "exp": [
+                {
+                 "_": "Expression",
+                 "@": [
+                  20,
+                  21
+                 ],
+                 "sign": null,
+                 "value": {
+                  "_": "Factor",
+                  "@": [
+                   20,
+                   21
+                  ],
+                  "num": {
+                   "_": "Integer",
+                   "@": [
+                    20,
+                    21
+                   ],
+                   "value": [
+                    "5"
+                   ]
+                  }
+                 }
+                }
+               ]
+              }
+             }
+            }
+           ],
+           "separators": [
+            ","
+           ]
+          }
+         }
+        }
+       ],
+       "extra": [],
+       "params": [
+        {
+         "_": "IdentifierAlone",
+         "@": [
+          2,
+          3
+         ],
+         "id": null,
+         "value": "U"
+        }
+       ],
+       "separators": [],
+       "subs": []
+      }
+     },
+     {
+      "_": "Statements",
+      "@": [
+       58,
+       86
+      ],
+      "stat": {
+       "_": "LocalFunc",
+       "@": [
+        58,
+        86
+       ],
+       "def_p": "(",
+       "def_s": null,
+       "name": {
+        "_": "IdentifierAlone",
+        "@": [
+         58,
+         59
+        ],
+        "id": null,
+        "value": "g"
+       },
+       "op": "=",
+       "defs": [
+        {
+         "_": "WhereCondition",
+         "@": [
+          79,
+          86
+         ],
+         "attrib": null,
+         "belong": null,
+         "desc": null,
+         "subset": "⊂",
+         "type": {
+          "_": "MappingType",
+          "@": [
+           85,
+           86
+          ],
+          "s": {
+           "_": "IdentifierAlone",
+           "@": [
+            85,
+            86
+           ],
+           "id": null,
+           "value": "V"
+          }
+         },
+         "id": [
+          {
+           "_": "IdentifierSubscript",
+           "@": [
+            79,
+            82
+           ],
+           "left": {
+            "_": "IdentifierAlone",
+            "@": [
+             79,
+             80
+            ],
+            "id": null,
+            "value": "U"
+           },
+           "right": [
+            {
+             "_": "IdentifierAlone",
+             "@": [
+              81,
+              82
+             ],
+             "id": null,
+             "value": "i"
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       "expr": [
+        {
+         "_": "Expression",
+         "@": [
+          65,
+          72
+         ],
+         "sign": null,
+         "value": {
+          "_": "Factor",
+          "@": [
+           65,
+           72
+          ],
+          "op": {
+           "_": "Summation",
+           "@": [
+            65,
+            72
+           ],
+           "cond": null,
+           "exp": {
+            "_": "Factor",
+            "@": [
+             69,
+             72
+            ],
+            "id0": {
+             "_": "IdentifierSubscript",
+             "@": [
+              69,
+              72
+             ],
+             "left": {
+              "_": "IdentifierAlone",
+              "@": [
+               69,
+               70
+              ],
+              "id": null,
+              "value": "U"
+             },
+             "right": [
+              {
+               "_": "IdentifierAlone",
+               "@": [
+                71,
+                72
+               ],
+               "id": null,
+               "value": "i"
+              }
+             ]
+            }
+           },
+           "id": null,
+           "lower": null,
+           "range": null,
+           "sign": null,
+           "sub": {
+            "_": "IdentifierAlone",
+            "@": [
+             67,
+             68
+            ],
+            "id": null,
+            "value": "i"
+           },
+           "u": "∪",
+           "upper": null,
+           "enum": [],
+           "extra": []
+          }
+         }
+        }
+       ],
+       "extra": [],
+       "params": [
+        {
+         "_": "IdentifierAlone",
+         "@": [
+          60,
+          61
+         ],
+         "id": null,
+         "value": "U"
+        }
+       ],
+       "separators": [],
+       "subs": []
+      }
+     },
+     {
+      "_": "Statements",
+      "@": [
+       107,
+       112
+      ],
+      "stat": {
+       "_": "Assignment",
+       "@": [
+        107,
+        112
+       ],
+       "op": "=",
+       "left": [
+        {
+         "_": "IdentifierAlone",
+         "@": [
+          107,
+          108
+         ],
+         "id": null,
+         "value": "z"
+        }
+       ],
+       "right": [
+        {
+         "_": "Expression",
+         "@": [
+          111,
+          112
+         ],
+         "sign": null,
+         "value": {
+          "_": "Factor",
+          "@": [
+           111,
+           112
+          ],
+          "num": {
+           "_": "Integer",
+           "@": [
+            111,
+            112
+           ],
+           "value": [
+            "1"
+           ]
+          }
+         }
+        }
+       ]
+      }
+     },
+     {
+      "_": "ParamsBlock",
+      "@": [
+       133,
+       166
+      ],
+      "annotation": "where",
+      "conds": {
+       "_": "WhereConditions",
+       "@": [
+        159,
+        166
+       ],
+       "value": [
+        {
+         "_": "WhereCondition",
+         "@": [
+          159,
+          166
+         ],
+         "attrib": null,
+         "belong": "∈",
+         "desc": null,
+         "subset": null,
+         "type": {
+          "_": "SetType",
+          "@": [
+           163,
+           166
+          ],
+          "type": [
+           "ℤ"
+          ]
+         },
+         "id": [
+          {
+           "_": "IdentifierAlone",
+           "@": [
+            159,
+            160
+           ],
+           "id": null,
+           "value": "V"
+          }
+         ]
+        }
+       ]
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "outputs": {
+  "numpy": "\"\"\"\nf(U) = sequence(U, {5}) where U_i ⊂ V\n                    g(U) = ∪_i U_i where U_i ⊂ V\n                    z = 1\n                    where\n                    V ∈ {ℤ}\n\"\"\"\nimport numpy as np\nimport scipy\nimport scipy.linalg\nfrom scipy import sparse\nfrom scipy.integrate import quad, solve_ivp\nfrom scipy.optimize import minimize\n\n\nclass heartlib:\n    def __init__(self, V):\n        V = frozenset(V)\n\n        self.V = V\n        # z = 1\n        self.z = 1\n\n    def f(self, U):\n        U = np.fromiter((frozenset(x) for x in U), dtype=object, count=len(U))\n        dim_0 = U.shape[0]\n        seq = list(U)\n        seq.append({5})\n        return seq\n\n    def g(self, U):\n        U = np.fromiter((frozenset(x) for x in U), dtype=object, count=len(U))\n        dim_1 = U.shape[0]\n        union_0 = frozenset()\n        for i in range(1, len(U)+1):\n            union_0 = frozenset.union(union_0, U[i-1])\n        return union_0\n\n\n\n\n\n",
+  "eigen": "/*\nf(U) = sequence(U, {5}) where U_i ⊂ V\n                    g(U) = ∪_i U_i where U_i ⊂ V\n                    z = 1\n                    where\n                    V ∈ {ℤ}\n*/\n#include <Eigen/Core>\n#include <Eigen/QR>\n#include <Eigen/Dense>\n#include <Eigen/Sparse>\n#include <iostream>\n#include <set>\n#include <algorithm>\n\nstruct heartlib {\n    using DT = double;\n    using MatrixD = Eigen::MatrixXd;\n    using VectorD = Eigen::VectorXd;\n    int z;\n    std::vector<int > V;\n    std::vector<std::vector<int >> f(\n        const std::vector<std::vector<int >> & U)\n    {\n        const long dim_0 = U.size();\n        std::vector<int > fset_0({5});\n        if(fset_0.size() > 1){\n            sort(fset_0.begin(), fset_0.end());\n            fset_0.erase(unique(fset_0.begin(), fset_0.end() ), fset_0.end());\n        }\n        std::vector<std::vector<int >> seq = U;\n        seq.reserve(seq.size()+1);\n        seq.push_back(fset_0);\n        return seq;    \n    }\n    std::vector<int > g(\n        const std::vector<std::vector<int >> & U)\n    {\n        const long dim_1 = U.size();\n        std::vector<int > union_0;\n        std::vector<int > tmp;\n        for(int i=1; i<=U.size(); i++){\n            const std::vector<int >& set = U.at(i-1);\n            std::set_union(union_0.begin(), union_0.end(), set.begin(), set.end(), std::back_inserter(tmp));\n            union_0.assign(tmp.begin(), tmp.end());\n            tmp.clear();\n        }\n        return union_0;    \n    }\n    heartlib(const std::vector<int > & V)\n    {\n    \n        this->V = V;\n        // z = 1\n        z = 1;\n    }\n};\n\n\n\n\n\n",
+  "latex": "\\documentclass[12pt]{article}\n\\usepackage{mathdots}\n\\usepackage[bb=boondox]{mathalfa}\n\\usepackage{mathtools}\n\\usepackage{amssymb}\n\\usepackage{unicode-math}\n\\usepackage{libertine}\n\\DeclareMathOperator*{\\argmax}{arg\\,max}\n\\DeclareMathOperator*{\\argmin}{arg\\,min}\n\\usepackage[paperheight=8in,paperwidth=4in,margin=.3in,heightrounded]{geometry}\n\\let\\originalleft\\left\n\\let\\originalright\\right\n\\renewcommand{\\left}{\\mathopen{}\\mathclose\\bgroup\\originalleft}\n\\renewcommand{\\right}{\\aftergroup\\egroup\\originalright}\n\\begin{document}\n\n\\begin{center}\n\\resizebox{\\textwidth}{!} \n{\n\\begin{minipage}[c]{\\textwidth}\n\\begin{align*}\nf\\left( U \\right) & = \\textit{sequence}(U,\\{5\\}) \\text{{ where }}  U_{i} \\subset V \\\\\ng\\left( U \\right) & = \\bigcup_{i} U_{ i } \\text{{ where }}  U_{i} \\subset V \\\\\nz & = 1 \\\\\n\\intertext{where} \nV & ∈ \\{\\mathbb{Z}\\} \\\\\n\\\\\n\\end{align*}\n\\end{minipage}\n}\n\\end{center}\n\n\\end{document}\n",
+  "mathjax": "\\DeclareMathOperator*{\\argmax}{arg\\,max}\n\\DeclareMathOperator*{\\argmin}{arg\\,min}\n\\begin{align*}\n & f\\left( U \\right) & = \\textit{sequence}(U,\\{5\\}) \\text{{ where }}  U_{i} \\subset V \\\\\n & g\\left( U \\right) & = \\bigcup_{i} U_{ i } \\text{{ where }}  U_{i} \\subset V \\\\\nz & = 1 \\\\\nwhere \\\\\nV & ∈ \\{\\mathbb{Z}\\} \\\\\n\\\\\n\\end{align*}\n",
+  "matlab": "function output = heartlib(V)\n% output = heartlib(V)\n%\n%    f(U) = sequence(U, {5}) where U_i ⊂ V\n%                        g(U) = ∪_i U_i where U_i ⊂ V\n%                        z = 1\n%                        where\n%                        V ∈ {ℤ}\n    % z = 1\n\n    z = 1;\n    function [ret] = f(U)\n        dim_0 = size(U, 1);\n        seq = U\n        seq.add([5])\n        ret = seq;\n    end\n\n    function [ret_1] = g(U)\n        dim_1 = size(U, 1);\n        union_0 = [];\n        for i = 1:size(U,1)\n            union_0 = union(union_0, U{i});\n        end\n        ret_1 = union_0;\n    end\n\n    output.z = z;\n    output.f = @f;\n    output.g = @g;\n    output.V = V;\nend\n",
+  "macromathjax": "\\DeclareMathOperator*{\\argmax}{arg\\,max}\n\\DeclareMathOperator*{\\argmin}{arg\\,min}\n\\begin{align*}\n & \\idlabel{ {\"onclick\":\"event.stopPropagation(); onClickSymbol(this, 'f', 'heartlib', 'def', false, '')\", \"id\":\"heartlib-f\", \"sym\":\"f\", \"func\":\"heartlib\",  \"localFunc\":\"\", \"type\":\"def\", \"case\":\"equation\"} }{ {f} }\\left( \\idlabel{ {\"onclick\":\"event.stopPropagation(); onClickSymbol(this, 'U', 'heartlib', 'use', true, 'f')\", \"id\":\"heartlib-U\", \"sym\":\"U\", \"func\":\"heartlib\",  \"localFunc\":\"f\", \"type\":\"use\", \"case\":\"equation\"} }{ {U} } \\right) & = \\textit{sequence}(\\idlabel{ {\"onclick\":\"event.stopPropagation(); onClickSymbol(this, 'U', 'heartlib', 'use', true, 'f')\", \"id\":\"heartlib-U\", \"sym\":\"U\", \"func\":\"heartlib\",  \"localFunc\":\"f\", \"type\":\"use\", \"case\":\"equation\"} }{ {U} },\\{5\\}) \\text{{ where }}  \\idlabel{ {\"onclick\":\"event.stopPropagation(); onClickSymbol(this, 'U', 'heartlib', 'use', false, 'f')\", \"id\":\"heartlib-U_i\", \"sym\":\"U\", \"func\":\"heartlib\",  \"localFunc\":\"f\", \"type\":\"use\", \"case\":\"equation\"} }{ {U} }_{i} \\subset \\idlabel{ {\"onclick\":\"event.stopPropagation(); onClickSymbol(this, 'V', 'heartlib', 'use', false, 'f')\", \"id\":\"heartlib-V\", \"sym\":\"V\", \"func\":\"heartlib\",  \"localFunc\":\"f\", \"type\":\"use\", \"case\":\"equation\"} }{ {V} } \\\\\n & \\idlabel{ {\"onclick\":\"event.stopPropagation(); onClickSymbol(this, 'g', 'heartlib', 'def', false, 'f')\", \"id\":\"heartlib-g\", \"sym\":\"g\", \"func\":\"heartlib\",  \"localFunc\":\"f\", \"type\":\"def\", \"case\":\"equation\"} }{ {g} }\\left( \\idlabel{ {\"onclick\":\"event.stopPropagation(); onClickSymbol(this, 'U', 'heartlib', 'use', true, 'g')\", \"id\":\"heartlib-U\", \"sym\":\"U\", \"func\":\"heartlib\",  \"localFunc\":\"g\", \"type\":\"use\", \"case\":\"equation\"} }{ {U} } \\right) & = \\bigcup_{i} \\idlabel{ {\"onclick\":\"event.stopPropagation(); onClickSymbol(this, 'U', 'heartlib', 'use', true, 'g')\", \"id\":\"heartlib-U\", \"sym\":\"U\", \"func\":\"heartlib\",  \"localFunc\":\"g\", \"type\":\"use\", \"case\":\"equation\"} }{ {U} }_{ i } \\text{{ where }}  \\idlabel{ {\"onclick\":\"event.stopPropagation(); onClickSymbol(this, 'U', 'heartlib', 'use', false, 'g')\", \"id\":\"heartlib-U_i\", \"sym\":\"U\", \"func\":\"heartlib\",  \"localFunc\":\"g\", \"type\":\"use\", \"case\":\"equation\"} }{ {U} }_{i} \\subset \\idlabel{ {\"onclick\":\"event.stopPropagation(); onClickSymbol(this, 'V', 'heartlib', 'use', false, 'g')\", \"id\":\"heartlib-V\", \"sym\":\"V\", \"func\":\"heartlib\",  \"localFunc\":\"g\", \"type\":\"use\", \"case\":\"equation\"} }{ {V} } \\\\\n\\idlabel{ {\"onclick\":\"event.stopPropagation(); onClickSymbol(this, 'z', 'heartlib', 'def', false, 'g')\", \"id\":\"heartlib-z\", \"sym\":\"z\", \"func\":\"heartlib\",  \"localFunc\":\"g\", \"type\":\"def\", \"case\":\"equation\"} }{ {z} } & = 1\\\\\\eqlabel{ {\"onclick\":\"event.stopPropagation(); onClickEq(this, 'heartlib', ['z'], false, [], [], 'eiA9IDE=');\"} }{}\n \\\\\nwhere \\\\\n\\idlabel{ {\"onclick\":\"event.stopPropagation(); onClickSymbol(this, 'V', 'heartlib', 'use', false, 'g')\", \"id\":\"heartlib-V\", \"sym\":\"V\", \"func\":\"heartlib\",  \"localFunc\":\"g\", \"type\":\"use\", \"case\":\"equation\"} }{ {V} } ∈ \\{\\mathbb{Z}\\} \\\\\n\\\\\n\\end{align*}\n"
+ }
+}

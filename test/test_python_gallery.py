@@ -41,6 +41,8 @@ class TestGallery(BasePythonTest):
         `x₀`: ℝ^n
         b_i: ℝ^m  """
         func_info = self.gen_func_info(la_str)
+        # eigen test (continuous optimization with LBFGSpp)
+        self.assertTrue(np.allclose(self.eigen_values(func_info, ["std::vector<Eigen::MatrixXd> A(2, Eigen::MatrixXd(2, 2));", "A[0] << 1, 2, 4, 3;", "A[1] << 1, 2, 4, 3;", "Eigen::VectorXd x0(2);", "x0 << 1, 2;", "std::vector<Eigen::VectorXd> b(2, Eigen::VectorXd(2));", "b[0] << 1, 2;", "b[1] << 4, 3;"], ["A", "x0", "b"], "ret"), [6.76227768454], atol=1e-6))
         A = np.array([[[1, 2], [4, 3]], [[1, 2], [4, 3]]])
         x0 = [1, 2]
         b = np.array([[1, 2], [4, 3]])
@@ -54,6 +56,8 @@ class TestGallery(BasePythonTest):
         n̂_i: ℝ^3
         p_i: ℝ^3  """
         func_info = self.gen_func_info(la_str)
+        # eigen test (continuous optimization with LBFGSpp)
+        self.assertTrue(np.allclose(self.eigen_values(func_info, ["std::vector<Eigen::Matrix<double, 3, 1>> x(3), n(3), p(3);", "x[0] << -11, 2, 3; x[1] << 4, 5, 6; x[2] << 17, 8, 9;", "n[0] << 4, 15, 6; n[1] << 7, -18, 9; n[2] << 1, 22, 3;", "p[0] << 7, -8, 9; p[1] << 1, 12, 3; p[2] << 4, -5, 6;"], ["x", "n", "p"], "ret"), [0], atol=1e-6))
         x = np.array([[-11, 2, 3], [4, 5, 6], [17, 8, 9]])
         n̂ = np.array([[4, 15, 6], [7, -18, 9], [1, 22, 3]])
         p = np.array([[7, -8, 9], [1, 12, 3], [4, -5, 6]])
@@ -66,6 +70,8 @@ class TestGallery(BasePythonTest):
         x_i: ℝ^3
         R_i: ℝ^(3×3)"""
         func_info = self.gen_func_info(la_str)
+        # eigen test (continuous optimization with LBFGSpp)
+        self.assertTrue(np.allclose(self.eigen_values(func_info, ["std::vector<Eigen::Matrix<double, 3, 1>> x(2);", "x[0] << 1, 2, 3; x[1] << 3, 6, 5;", "std::vector<Eigen::Matrix<double, 3, 3>> R(2);", "R[0] << 1, 2, 3, 3, 6, 5, 6, 3, 2;", "R[1] << 2, 2, 1, 2, 3, 5, 9, 3, 1;"], ["x", "R"], "ret"), [11.123203285420], atol=1e-6))
         x = np.array([[1, 2, 3], [3, 6, 5]])
         R = np.array([[[1, 2, 3], [3, 6, 5], [6, 3, 2]], [[2, 2, 1], [2, 3, 5], [9, 3, 1]]])
         self.assertTrue(np.isclose(func_info.numpy_func(x, R).ret, 11.123203285420))
@@ -212,7 +218,7 @@ class TestGallery(BasePythonTest):
                       [7, 0, 0, 8, 0, 0, 9, 0, 0],
                       [0, 7, 0, 0, 8, 0, 0, 9, 0],
                       [0, 0, 7, 0, 0, 8, 0, 0, 9]])
-        self.assertDMatrixApproximateEqual(func_info.numpy_func(A).partial_differential_2I5_solidus_partial_differential_f2, B)
+        self.assertDMatrixApproximateEqual(func_info.numpy_func(A).dee2I5_solidus_dee_f2, B)
         # eigen test
         cppyy.include(func_info.eig_file_name)
         func_list = ["bool {}(){{".format(func_info.eig_test_name),
@@ -228,7 +234,7 @@ class TestGallery(BasePythonTest):
                      "    7, 0, 0, 8, 0, 0, 9, 0, 0,"
                      "    0, 7, 0, 0, 8, 0, 0, 9, 0,"
                      "    0, 0, 7, 0, 0, 8, 0, 0, 9;",
-                     "    Eigen::Matrix<double, 9, 9> C = {}(A).partial_differential_²I₅_solidus_partial_differential_f²;".format(func_info.eig_func_name),
+                     "    Eigen::Matrix<double, 9, 9> C = {}(A).dee2I5_solidus_dee_f2;".format(func_info.eig_func_name),
                      "    return ((2*B - C).norm() < {});".format(self.eps),
                      "}"]
         cppyy.cppdef('\n'.join(func_list))
@@ -310,9 +316,7 @@ class TestGallery(BasePythonTest):
                      "    std::vector<double> α;",
                      "    α.push_back(10);",
                      "    α.push_back(2);",
-                     "    std::set<int > N1;",
-                     "    N1.insert(1);",
-                     "    N1.insert(2);",
+                     "    std::vector<int > N1 = {1, 2};",
                      "    std::function<Eigen::Matrix<double, 3, 1>(Eigen::Matrix<double, 3, 3>)> n;",
                      "    n = [](Eigen::Matrix<double, 3, 3> t)->Eigen::Matrix<double, 3, 1>{",
                      "        return t.row(0);",
@@ -400,7 +404,7 @@ class TestGallery(BasePythonTest):
                      "    V << 10, 2, 2, 1, 3, 1, 7, 4, 8;",
                      "    Eigen::Matrix<double, 3, 3> B;",
                      "    B << 1.41421356, 4.94974747, -2.82842712, 2.82842712, 8.48528137, -2.82842712, -5.65685425, 5.65685425, -39.59797975;",
-                     "    Eigen::Matrix<double, 3, 3> C = {}(U, V).T₁;".format(func_info.eig_func_name),
+                     "    Eigen::Matrix<double, 3, 3> C = {}(U, V).T1;".format(func_info.eig_func_name),
                      "    return ((B - C).norm() < {});".format(self.eps),
                      "}"]
         cppyy.cppdef('\n'.join(func_list))
@@ -414,8 +418,8 @@ class TestGallery(BasePythonTest):
         `kᵣ` = r̄⋅(`C̄ₐ`-V̄)
         `kₛ` = s̄⋅(`C̄ₐ`-V̄)
         `kₙ` = n̄⋅(`C̄ₐ`-V̄)
-        `x(θ,v)` =  (r̄⋅`D_A`(θ, v)+`kᵣ`δ(θ, v))/(n̄⋅`D_A`(θ, v)+`kₙ`δ(θ, v))
-        `y(θ,v)` =  (s̄⋅`D_A`(θ, v)+`kₛ`δ(θ, v))/(n̄⋅`D_A`(θ, v)+`kₙ`δ(θ, v))
+        `x(θ,v)` =  (r̄⋅`D_A`(θ, v)+`kᵣ`delta(θ, v))/(n̄⋅`D_A`(θ, v)+`kₙ`delta(θ, v))
+        `y(θ,v)` =  (s̄⋅`D_A`(θ, v)+`kₛ`delta(θ, v))/(n̄⋅`D_A`(θ, v)+`kₙ`delta(θ, v))
         where
         v̄: ℝ^3
         ō: ℝ^3
@@ -425,7 +429,7 @@ class TestGallery(BasePythonTest):
         θ: ℝ
         v: ℝ
         `D_A`: ℝ,ℝ->ℝ^3
-        δ: ℝ,ℝ->ℝ """
+        `delta`: ℝ,ℝ->ℝ """
         func_info = self.gen_func_info(la_str)
         v̄ = np.array([1, 2, 3])
         ō = np.array([2, 2, 4])
@@ -683,8 +687,8 @@ class TestGallery(BasePythonTest):
                       [[4, 2, 3, 4], [3, 1, 2, 1], [2, 3, 2, 2], [3, 4, 3, 4]],
                       [[1, 2, 2, 4], [2, 1, 5, 1], [1, 3, 2, 2], [3, 4, 9, 4]],
                       [[2, 2, 2, 4], [5, 1, 2, 1], [2, 3, 2, 1], [2, 4, 1, 4]]])
-        u = np.array([[2, 1, 4, 3], [3, 1, 2, 6]])
-        B = np.array([[266, 223, 205, 355], [659, 414, 417, 723]])
+        u = np.array([[2, 1, 4, 3], [3, 1, 2, 6], [0, 0, 0, 0], [0, 0, 0, 0]])
+        B = np.array([[266, 223, 205, 355], [659, 414, 417, 723], [0, 0, 0, 0], [0, 0, 0, 0]])
         func_info = self.gen_func_info(la_str)
         self.assertDMatrixApproximateEqual(func_info.numpy_func(w, M, u).v, B)
         # eigen test
@@ -710,8 +714,12 @@ class TestGallery(BasePythonTest):
                      "    u1 << 2, 1, 4, 3;",
                      "    Eigen::Matrix<double, 4, 1> u2;"
                      "    u2 << 3, 1, 2, 6;",
+                     "    Eigen::Matrix<double, 4, 1> u3;"
+                     "    u3 << 0, 0, 0, 0;",
                      "    u.push_back(u1);",
                      "    u.push_back(u2);",
+                     "    u.push_back(u3);",
+                     "    u.push_back(u3);",
                      "    Eigen::Matrix<double, 4, 1> B1;"
                      "    B1 << 266, 223, 205, 355;",
                      "    Eigen::Matrix<double, 4, 1> B2;"
@@ -931,17 +939,17 @@ class TestGallery(BasePythonTest):
                      "    α << 1, 2, 3, 4, 7, 6, 5, 3, 2;",
                      "    Eigen::Matrix<double, 3, 3> β;",
                      "    β << 2, 5, 4, 3, 5, 6, 9, 3, 2;",
-                     "    std::function<std::set<int >(int)> N = [](int p)->std::set<int >{",
-                     "        std::set<int > tmp;",
+                     "    std::function<std::vector<int >(int)> N = [](int p)->std::vector<int >{",
+                     "        std::vector<int > tmp;",
                      "        if(p == 1){",
-                     "            tmp.insert(2);",
+                     "            tmp.push_back(2);",
                      "        }",
                      "        else if(p == 2){",
-                     "            tmp.insert(1);",
+                     "            tmp.push_back(1);",
                      "        }",
                      "        else{",
-                     "            tmp.insert(1);",
-                     "            tmp.insert(2);",
+                     "            tmp.push_back(1);",
+                     "            tmp.push_back(2);",
                      "        }",
                      "        return tmp;",
                      "    };",
@@ -982,26 +990,28 @@ class TestGallery(BasePythonTest):
         func_list = ["bool {}(){{".format(func_info.eig_test_name),
                      "    Eigen::Matrix<double, 4, 4> w;",
                      "    w << -6, 9, -1, -11, 17, 14, 0, 0, 6, -2, 11, 0, 2, -9, -2, -9;",
-                     "    std::set< std::tuple< int, int > > E;",
-                     "    E.insert(std::make_tuple(0, 1));",
-                     "    E.insert(std::make_tuple(0, 2));",
-                     "    E.insert(std::make_tuple(1, 2));",
-                     "    E.insert(std::make_tuple(2, 0));",
-                     "    E.insert(std::make_tuple(3, 0));",
-                     "    E.insert(std::make_tuple(3, 1));",
-                     "    E.insert(std::make_tuple(3, 2));",
-                     "    std::set< std::tuple< int, int > > F;",
-                     "    F.insert(std::make_tuple(0, 1));",
-                     "    F.insert(std::make_tuple(0, 2));",
-                     "    F.insert(std::make_tuple(1, 2));",
-                     "    F.insert(std::make_tuple(2, 0));",
-                     "    F.insert(std::make_tuple(3, 0));",
-                     "    F.insert(std::make_tuple(3, 1));",
-                     "    F.insert(std::make_tuple(3, 2));",
-                     "    F.insert(std::make_tuple(0, 0));",
-                     "    F.insert(std::make_tuple(1, 1));",
-                     "    F.insert(std::make_tuple(2, 2));",
-                     "    F.insert(std::make_tuple(3, 3));",
+                     "    std::vector< std::tuple< int, int > > E;",
+                     "    E.push_back(std::make_tuple(0, 1));",
+                     "    E.push_back(std::make_tuple(0, 2));",
+                     "    E.push_back(std::make_tuple(1, 2));",
+                     "    E.push_back(std::make_tuple(2, 0));",
+                     "    E.push_back(std::make_tuple(3, 0));",
+                     "    E.push_back(std::make_tuple(3, 1));",
+                     "    E.push_back(std::make_tuple(3, 2));",
+                     "    std::sort(E.begin(), E.end());",
+                     "    std::vector< std::tuple< int, int > > F;",
+                     "    F.push_back(std::make_tuple(0, 1));",
+                     "    F.push_back(std::make_tuple(0, 2));",
+                     "    F.push_back(std::make_tuple(1, 2));",
+                     "    F.push_back(std::make_tuple(2, 0));",
+                     "    F.push_back(std::make_tuple(3, 0));",
+                     "    F.push_back(std::make_tuple(3, 1));",
+                     "    F.push_back(std::make_tuple(3, 2));",
+                     "    F.push_back(std::make_tuple(0, 0));",
+                     "    F.push_back(std::make_tuple(1, 1));",
+                     "    F.push_back(std::make_tuple(2, 2));",
+                     "    F.push_back(std::make_tuple(3, 3));",
+                     "    std::sort(F.begin(), F.end());",
                      "    std::vector<Eigen::Triplet<double> > t1;",
                      "    t1.push_back(Eigen::Triplet<double>(0, 1, 9));",
                      "    t1.push_back(Eigen::Triplet<double>(0, 2, -1));",
@@ -1023,7 +1033,7 @@ class TestGallery(BasePythonTest):
         self.assertTrue(getattr(cppyy.gbl, func_info.eig_test_name)())
 
     def test_integral(self):
-        la_str = """`H(p)` = 1/(2π)int_[0, 2π] `kₙ`(φ, p) ∂φ
+        la_str = """`H(p)` = 1/(2π)int_[0, 2π] `kₙ`(φ, p) 𝕕φ
         where 
         p: ℝ^3 : point on the surface
         `kₙ`: ℝ,ℝ^3->ℝ : normal curvature

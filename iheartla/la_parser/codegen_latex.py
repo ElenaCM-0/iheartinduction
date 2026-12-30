@@ -9,6 +9,7 @@ class CodeGenLatex(CodeGen):
     def init_type(self, type_walker, func_name):
         super().init_type(type_walker, func_name)
         self.local_func_parsing = False
+        self.align_local_stmt = False
         self.uni_convert_dict = {'ᵢ': '\\textsubscript{i}', 'ⱼ': '\\textsubscript{j}', 'ᵣ': '\\textsubscript{r}',
                                  'ᵤ': '\\textsubscript{u}', 'ᵥ': '\\textsubscript{v}', '𝟙': '\\mathbb{ 1 }',
                                  '𝐚': '\\textbf{a}', '𝐛': '\\textbf{b}', '𝐜': '\\textbf{c}', '𝐝': '\\textbf{d}', '𝐞': '\\textbf{e}',
@@ -23,6 +24,7 @@ class CodeGenLatex(CodeGen):
 \usepackage[bb=boondox]{mathalfa}
 \usepackage{mathtools}
 \usepackage{amssymb}
+\usepackage{unicode-math}
 '''[1:]
         self.pre_str += r'''
 \usepackage{libertine}
@@ -56,7 +58,10 @@ class CodeGenLatex(CodeGen):
         for mark in ['̃', '̂', '̄']:
             if mark in name:
                 return "\\textit{{{}}}".format(name)
-        return "\\mathit{{{}}}".format(name)
+        if '∂' in name:
+            # "\mathit{∂}" is invalid
+            return name
+        return "\\mathit{{{}}}".format(name) if len(name) > 1 else name
 
     def convert_special_syms(self, param):
         special_list = ['_', '&', '^', '%', '$', '#', '{', '}']
@@ -72,7 +77,7 @@ class CodeGenLatex(CodeGen):
         if '`$' not in name and '$`' not in name:
             name = "`${}$`".format(name[1:-1])
         text = name.replace('`', '')
-        pattern = re.compile("\$(?P<context>.*)\$")
+        pattern = re.compile("\\$(?P<context>.*)\\$")
         res = ''
         first = True
         end = 0
@@ -117,6 +122,8 @@ class CodeGenLatex(CodeGen):
             content = '\\pi'
         elif node.c_type == ConstantType.ConstantE:
             content = 'e'
+        elif node.c_type == ConstantType.ConstantInf:
+            content = '\\infty'
         return content
 
     def visit_double(self, node, **kwargs):
@@ -147,19 +154,30 @@ class CodeGenLatex(CodeGen):
         return value
 
     def visit_import(self, node, **kwargs):
+        name_list = []
+        # convert _ in names
+        for name in node.get_name_raw_list():
+            name_list.append(name.replace('_', '\\_'))
+        params_str = ''
+        if len(node.params) > 0:
+            for index in range(len(node.params)):
+                params_str += self.visit(node.params[index], **kwargs)
+                if index < len(node.params) - 1:
+                    params_str += node.separators[index] + ''
+            params_str = params_str.replace('\\mathit{', '\\textit{')
+        name_str = ", ".join(name_list)
+        if node.import_all:
+            name_str = '*'
         if node.package:
-            content = "\\text{{from {} import {}}}\\\\\n".format(node.package.get_name(), ", ".join(node.get_name_list()))
-        else:
-            if len(node.params) > 0:
-                params_str = ''
-                for index in range(len(node.params)):
-                    params_str += self.visit(node.params[index], **kwargs)
-                    if index < len(node.params) - 1:
-                        params_str += node.separators[index] + ''
-                params_str = params_str.replace('\\mathit{', '\\textit{')
-                content = "\\text{{from {}({}) import {}}}\\\\\n".format(node.module.get_name(), params_str, ", ".join(node.get_name_list()))
+            if params_str == '':
+                content = "\\text{{ {} from {} }}\\\\\n".format(name_str, node.package.get_name().replace('_', '\\_'))
             else:
-                content = "\\text{{from {}() import {}}}\\\\\n".format(node.module.get_name(), ", ".join(node.get_name_list()))
+                content = "\\text{{ {} from {}({}) }}\\\\\n".format(name_str, node.package.get_name().replace('_', '\\_'), params_str)
+        else:
+            if params_str != '':
+                content = "\\text{{ {} from {}({}) }}\\\\\n".format(name_str, node.module.get_name().replace('_', '\\_'), params_str)
+            else:
+                content = "\\text{{ {} from {}() }}\\\\\n".format(name_str, node.module.get_name().replace('_', '\\_'))
         return content
 
     def visit_start(self, node, **kwargs):
@@ -180,7 +198,7 @@ class CodeGenLatex(CodeGen):
                 # elif pre_exp:
                 #     content += " \\\\\n"
                 block_content = self.visit(vblock, **kwargs)
-                if vblock.node_type != IRNodeType.Assignment and vblock.node_type != IRNodeType.LocalFunc:
+                if vblock.node_type != IRNodeType.Assignment and vblock.node_type != IRNodeType.Destructuring and vblock.node_type != IRNodeType.Equation and vblock.node_type != IRNodeType.LocalFunc:
                     # single expression
                     block_content = " \\omit \\span " + block_content
                 content += block_content + " \\\\\n"
@@ -228,10 +246,22 @@ class CodeGenLatex(CodeGen):
     def visit_where_condition(self, node, **kwargs):
         id_list = [self.visit(id0, **kwargs) for id0 in node.id]
         type_content = self.visit(node.type, **kwargs)
-        if self.local_func_parsing:
-            content = "{} \\in {}".format(','.join(id_list), type_content)
+        if node.belong:
+            belong = node.belong
         else:
-            content = "{} & \\in {}".format(','.join(id_list), type_content)
+            belong = "\\in"
+        if node.type.is_node(IRNodeType.MappingType):
+            if node.type.subset:
+                belong = "\\subset"
+        if self.local_func_parsing:
+            if self.align_local_stmt:
+                content = "{} & {} {}".format(','.join(id_list), belong, type_content)
+            else:
+                content = "{} {} {}".format(','.join(id_list), belong, type_content)
+        else:
+            content = "{} & {} {}".format(','.join(id_list), belong, type_content)
+        if node.attrib:
+            content += " ,\\text{{ {}}}".format(node.attrib)
         if node.desc:
             content += " \\text{{ {}}}".format(self.convert_special_syms(node.desc))
         return content
@@ -245,8 +275,8 @@ class CodeGenLatex(CodeGen):
         content = "{}^{{ {} \\times {} }}".format(type_str, id1, id2)
         if node.la_type.sparse:
             content += " ,\\text{ sparse}"
-        if node.la_type.index_type:
-            content += " ,\\text{ index}"
+        # if node.la_type.index_type:
+        #     content += " ,\\text{ index}"
         return content
 
     def visit_vector_type(self, node, **kwargs):
@@ -255,16 +285,20 @@ class CodeGenLatex(CodeGen):
         if node.type == 'ℤ':
             type_str = '\\mathbb{Z}'
         content = "{}^{{ {}}}".format(type_str, id1)
-        if node.la_type.index_type:
-            content += " ,\\text{ index}"
+        # if node.la_type.index_type:
+        #     content += " ,\\text{ index}"
         return content
 
     def visit_scalar_type(self, node, **kwargs):
         content = "\\mathbb{R}"
         if node.is_int:
             content = "\\mathbb{Z}"
-        if node.la_type.index_type:
-            content += " ,\\text{ index}"
+        # if node.la_type.index_type:
+        #     content += " ,\\text{ index}"
+        return content
+
+    def visit_named_type(self, node, **kwargs):
+        content = "\\text{{ {}}}".format(node.name)
         return content
 
     def visit_set_type(self, node, **kwargs):
@@ -290,9 +324,19 @@ class CodeGenLatex(CodeGen):
                 content += '\\mathbb{{Z}}^{{ {} }}'.format(cnt)
             else:
                 content += '\\mathbb{{R}}^{{ {} }}'.format(cnt)
+        elif node.sub_types:
+            content = "\\times".join([self.visit(sub_type) for sub_type in node.sub_types])
+        elif node.homogeneous_types:
+            content = "∨ ".join([self.visit(h_type) for h_type in node.homogeneous_types])
         content = '\\{' + content + '\\}'
-        if node.la_type.index_type:
-            content += " ,\\text{ index}"
+        # if node.la_type.index_type:
+        #     content += " ,\\text{ index}"
+        return content
+
+    def visit_tuple_type(self, node, **kwargs):
+        content = "\\times".join([self.visit(sub_type) for sub_type in node.sub_types])
+        # if node.la_type.index_type:
+        #     content += " ,\\text{ index}"
         return content
 
     def visit_function_type(self, node, **kwargs):
@@ -301,7 +345,7 @@ class CodeGenLatex(CodeGen):
             if node.empty:
                 params_str = '\\varnothing'
             else:
-                params_str = '\{\}'
+                params_str = '\\{\\}'
         else:
             params_str = ''
             for index in range(len(node.params)):
@@ -309,6 +353,12 @@ class CodeGenLatex(CodeGen):
                 if index < len(node.params)-1:
                     params_str += node.separators[index] + ''
         return params_str + '\\rightarrow ' + ret
+
+    def visit_mapping_type(self, node, **kwargs):
+        if node.src:
+            return self.visit(node.src, **kwargs) + '\\rightarrow ' + self.visit(node.dst, **kwargs)
+        else:
+            return self.visit(node.ele_set, **kwargs)
 
     def visit_assignment(self, node, **kwargs):
         content = ''
@@ -320,11 +370,34 @@ class CodeGenLatex(CodeGen):
         else:
             rhs_list = []
             for cur_index in range(len(node.right)):
-                rhs_list.append(self.visit(node.right[cur_index], **kwargs))
-            content = ','.join(lhs_list) + " & = " + ','.join(rhs_list)
+                if node.right[cur_index].is_node(IRNodeType.Expression) and node.right[cur_index].value.is_node(IRNodeType.Factor) \
+                        and node.right[cur_index].value.sub:  # sub expression
+                    # skip parenthesis in sub expression
+                    rhs_list.append(self.visit(node.right[cur_index].value.sub.value, **kwargs))
+                else:
+                    rhs_list.append(self.visit(node.right[cur_index], **kwargs))
+            # if self.is_main_scope() and not self.local_func_parsing:
+            #     content = ','.join(lhs_list) + " & = " + ','.join(rhs_list)
+            # else:
+            #     content = ','.join(lhs_list) + " = " + ','.join(rhs_list)
+            op = assign_op_tex(node)
+            if self.visiting_sum:
+                # assignment in sum
+                content = ','.join(lhs_list) + " {} ".format(op) + ','.join(rhs_list)
+            else:
+                content = ','.join(lhs_list) + " & {} ".format(op) + ','.join(rhs_list)
         self.code_frame.expr += content +'\n'
         self.code_frame.expr_dict[node.raw_text] = content
         return content
+
+    def visit_equation(self, node, **kwargs):
+        for l_index in range(len(node.left)):
+            lhs = self.visit(node.left[l_index], **kwargs)
+            rhs = self.visit(node.right[l_index], **kwargs)
+        return lhs + " & = " + rhs
+
+    def visit_destructuring(self, node, **kwargs):
+        return self.visit_assignment(node, **kwargs)
 
     def visit_expression(self, node, **kwargs):
         value = self.visit(node.value, **kwargs)
@@ -345,7 +418,7 @@ class CodeGenLatex(CodeGen):
         if node.op == MulOpType.MulOpDot:
             return self.visit(node.left, **kwargs) + " \\cdot " + self.visit(node.right, **kwargs)
         else:
-            return self.visit(node.left, **kwargs) + self.visit(node.right, **kwargs)
+            return self.visit(node.left, **kwargs) + " " + self.visit(node.right, **kwargs)
 
     def visit_div(self, node, **kwargs):
         if node.op == DivOpType.DivOpSlash:
@@ -361,21 +434,89 @@ class CodeGenLatex(CodeGen):
         else:
             return self.visit(node.left, **kwargs) + "÷" + self.visit(node.right, **kwargs)
 
+    def visit_union(self, node, **kwargs):
+        op = " \\cup "
+        if node.union_format == UnionFormat.UnionAdd:
+            op = " + "
+        return self.visit(node.left, **kwargs) + op + self.visit(node.right, **kwargs)
+
+    def visit_intersection(self, node, **kwargs):
+        return self.visit(node.left, **kwargs) + "\\cap" + self.visit(node.right, **kwargs)
+
+    def visit_difference(self, node, **kwargs):
+        sign = "-"
+        if node.diff_format == DiffFormat.DiffSplit:
+            sign = "\\smallsetminus"
+        return self.visit(node.left, **kwargs) + sign + self.visit(node.right, **kwargs)
+
     def visit_summation(self, node, **kwargs):
+        self.visiting_sum = True
+        self.push_scope(node.scope_name)
         if node.cond:
-            sub = '{' + self.visit(node.cond, **kwargs) + '}'
+            content = "\\sum_{" + self.visit(node.cond, **kwargs) + '}'
         else:
             if node.enum_list:
                 kwargs['is_sub'] = True
                 sub = ','.join(node.enum_list)
                 del kwargs['is_sub']
                 range = self.visit(node.range, **kwargs)
-                sub += "\in " + range
+                sub += "\\in " + range
+                content = "\\sum_{" + sub + "} "
+            elif node.lower:
+                sub = self.visit(node.id, **kwargs)
+                lower = self.visit(node.lower, **kwargs)
+                upper = self.visit(node.upper, **kwargs)
+                content = "\\sum_{" + sub + "=" + lower + "}^{ "+ upper + "}"
             else:
                 kwargs['is_sub'] = True
                 sub = self.visit(node.id, **kwargs)
                 del kwargs['is_sub']
-        return "\\sum_{" + sub + "} " + self.visit(node.exp, **kwargs)
+                content = "\\sum_{" + sub + "} "
+        content += self.visit(node.exp, **kwargs)
+        if len(node.tex_list) > 0:
+            # content += "\\\\ & \\begin{aligned}[t]"
+            extra_list = []
+            for et in node.tex_list:
+                extra_list.append(self.visit(et, **kwargs))
+            content += ' \\qquad \\text{{ where }}  ' + ', '.join(extra_list)
+            # content += ' \\text{ where }& \\\\ ' + '\\\\ '.join(extra_list)
+            # content += "\\end{aligned} "
+        self.pop_scope()
+        self.visiting_sum = False
+        return content
+
+    def visit_union_sequence(self, node, **kwargs):
+        self.visiting_sum = True
+        self.push_scope(node.scope_name)
+        if node.cond:
+            content = "\\bigcup_{" + self.visit(node.cond, **kwargs) + '}'
+        else:
+            if node.enum_list:
+                kwargs['is_sub'] = True
+                sub = ','.join(node.enum_list)
+                del kwargs['is_sub']
+                range = self.visit(node.range, **kwargs)
+                sub += "\\in " + range
+                content = "\\bigcup_{" + sub + "} "
+            elif node.lower:
+                sub = self.visit(node.id, **kwargs)
+                lower = self.visit(node.lower, **kwargs)
+                upper = self.visit(node.upper, **kwargs)
+                content = "\\bigcup_{" + sub + "=" + lower + "}^{ " + upper + "}"
+            else:
+                kwargs['is_sub'] = True
+                sub = self.visit(node.id, **kwargs)
+                del kwargs['is_sub']
+                content = "\\bigcup_{" + sub + "} "
+        content += self.visit(node.exp, **kwargs)
+        if len(node.tex_list) > 0:
+            extra_list = []
+            for et in node.tex_list:
+                extra_list.append(self.visit(et, **kwargs))
+            content += ' \\text{{ where }}  ' + ', '.join(extra_list)
+        self.pop_scope()
+        self.visiting_sum = False
+        return content
 
     def visit_function(self, node, **kwargs):
         params = []
@@ -383,38 +524,79 @@ class CodeGenLatex(CodeGen):
             for param in node.params:
                 params.append(self.visit(param, **kwargs))
         params_str = ''
-        if len(node.params) > 0:
-            for index in range(len(node.params)):
-                params_str += self.visit(node.params[index], **kwargs)
-                if index < len(node.params)-1:
+        if len(node.params) - node.n_subs > 0:
+            for index in range(len(node.params) - node.n_subs):
+                params_str += self.visit(node.params[index + node.n_subs], **kwargs)
+                if index < len(node.params) - node.n_subs - 1:
                     params_str += node.separators[index] + ''
-        return self.visit(node.name, **kwargs) + '\\left( ' + params_str + ' \\right)'
+        content = self.visit(node.name, **kwargs)
+        if node.n_subs > 0:
+            sub_list = []
+            for index in range(node.n_subs):
+                sub_list.append(self.visit(node.params[index], **kwargs))
+            content = "{}_{{{}}}".format(content, ','.join(sub_list))
+        if node.order:
+            if node.order_mode == OrderFormat.OrderPrime:
+                content += "".join(["'"] * node.order)
+            else:
+                if node.order == 1:
+                    content = "\\dot{{{}}}".format(content)
+                else:  # 2
+                    content = "\\ddot{{{}}}".format(content)
+        if node.mode == FuncFormat.FuncNormal:
+            content += '\\left( ' + params_str + ' \\right)'
+        return content
 
     def visit_local_func(self, node, **kwargs):
+        self.local_func_parsing = True
+        if len(node.tex_list) > 0:
+            self.align_local_stmt = True
+        else:
+            self.align_local_stmt = False
+        self.push_scope(node.scope_name)
         params_str = ''
-        if len(node.params) > 0:
-            for index in range(len(node.params)):
-                params_str += self.visit(node.params[index], **kwargs)
-                if index < len(node.params)-1:
+        def_params = ''
+        if len(node.params)-node.n_subs > 0:
+            for index in range(len(node.params)-node.n_subs):
+                params_str += self.visit(node.params[index+node.n_subs], **kwargs)
+                if index < len(node.params)-node.n_subs-1:
                     params_str += node.separators[index] + ''
         if node.def_type == LocalFuncDefType.LocalFuncDefParenthesis:
             def_params = '\\left( ' + params_str + ' \\right)'
-        else:
+        elif node.def_type == LocalFuncDefType.LocalFuncDefBracket:
             def_params = '\\left[ ' + params_str + ' \\right]'
         expr_list = []
         for cur_index in range(len(node.expr)):
             expr_list.append(self.visit(node.expr[cur_index], **kwargs))
-        content = self.visit(node.name, **kwargs) + def_params + " & = " + ', '.join(expr_list)
+        f_name = self.visit(node.name, **kwargs)
+        if node.n_subs > 0:
+            sub_list = []
+            for index in range(node.n_subs):
+                sub_list.append(self.visit(node.params[index], **kwargs))
+            f_name = "{}_{{{}}}".format(f_name, ','.join(sub_list))
+        content = f_name + def_params + " & = " + ', '.join(expr_list)
         self.code_frame.expr += content + '\n'
         self.code_frame.expr_dict[node.raw_text] = content
+        if len(node.tex_list) > 0:
+            self.align_local_stmt = True
+            content += "\\\\ & \\begin{aligned}[t]"
         if len(node.defs) > 0:
-            self.local_func_parsing = True
             par_list = []
             for par in node.defs:
                 par_list.append(self.visit(par, **kwargs))
-            # content += "\\intertext{{{}}} ".format('where') + ', '.join(par_list)
-            content += ' \\text{{ where }}  ' + ', '.join(par_list)
-            self.local_func_parsing = False
+            if len(node.tex_list) > 0:
+                content += ' \\text{ where }& \\\\ ' + '\\\\ '.join(par_list)
+            else:
+                content += ' \\text{{ where }}  ' + ', '.join(par_list)
+        if len(node.tex_list) > 0:
+            extra_list = []
+            for et in node.tex_list:
+                extra_list.append(self.visit(et, **kwargs))
+            content += '\\\\' + '\\\\'.join(extra_list)
+            content += "\\end{aligned} "
+        self.local_func_parsing = False
+        self.align_local_stmt = False
+        self.pop_scope()
         return content
 
     def visit_if(self, node, **kwargs):
@@ -539,6 +721,18 @@ class CodeGenLatex(CodeGen):
         index_info = self.visit(node.row_index, **kwargs)
         return "{}_{{ {} }}".format(main_info, index_info)
 
+    def visit_set_index(self, node, **kwargs):
+        main_info = self.visit(node.main, **kwargs)
+        kwargs['is_sub'] = True
+        index_info = self.visit(node.row_index, **kwargs)
+        return "{}_{{ {} }}".format(main_info, index_info)
+
+    def visit_tuple_index(self, node, **kwargs):
+        main_info = self.visit(node.main, **kwargs)
+        kwargs['is_sub'] = True
+        index_info = self.visit(node.row_index, **kwargs)
+        return "{}_{{ {} }}".format(main_info, index_info)
+
     def visit_sequence_index(self, node, **kwargs):
         main_info = self.visit(node.main, **kwargs)
         kwargs['is_sub'] = True
@@ -577,6 +771,32 @@ class CodeGenLatex(CodeGen):
         for item in node.items:
             content_list.append(self.visit(item, **kwargs))
         return '\\begin{pmatrix}\n' + '\\\\'.join(content_list) + '\\end{pmatrix}'
+
+    def visit_set(self, node, **kwargs):
+        self.push_scope(node.scope_name)
+        content_list = []
+        for item in node.items:
+            content_list.append(self.visit(item, **kwargs))
+        content = ', '.join(content_list)
+        if node.enum_list and len(node.enum_list) > 0:
+            kwargs['is_sub'] = True
+            sub = ','.join(["\\mathit{{{}}}".format(e) if len(e) > 1 else e for e in node.enum_list])
+            del kwargs['is_sub']
+            range = self.visit(node.range, **kwargs)
+            sub += "\\in " + range
+            content += ' \\mid {}'.format(sub)
+            if node.cond:
+                content += ', {}'.format(self.visit(node.cond, **kwargs))
+        self.pop_scope()
+        return '\\{' + content + '\\}'
+
+    def visit_element_convert(self, node, **kwargs):
+        params_str = ''
+        for index in range(len(node.params)):
+            params_str += self.visit(node.params[index], **kwargs)
+            if index < len(node.params) - 1:
+                params_str += node.separators[index] + ''
+        return "\\textit{{{}}}".format(node.name) + "({})".format(params_str)
 
     def visit_MatrixRows(self, node, **kwargs):
         ret = []
@@ -637,10 +857,10 @@ class CodeGenLatex(CodeGen):
         right_info = self.visit(node.right, **kwargs)
         if node.pow:
             return left_info + '^{-1}' + right_info
-        return left_info + ' \setminus ' + right_info
+        return left_info + ' \\smallsetminus ' + right_info
 
     def visit_norm(self, node, **kwargs):
-        if node.value.la_type.is_scalar():
+        if node.value.la_type.is_scalar() or node.value.la_type.is_set() :
             content = "\\left|{}\\right|".format(self.visit(node.value, **kwargs))
         else:
             value_content = self.visit(node.value, **kwargs)
@@ -677,10 +897,68 @@ class CodeGenLatex(CodeGen):
             content = self.visit(node.value.sub.value, **kwargs)
         else:
             content = self.visit(node.value, **kwargs)
-        return "\sqrt{{{}}}".format(content)
+        return "\\sqrt{{{}}}".format(content)
 
     def visit_derivative(self, node, **kwargs):
-        return "\\partial" + self.visit(node.value, **kwargs)
+        upper = self.visit(node.upper, **kwargs)
+        lower = self.visit(node.lower, **kwargs)
+        content = ''
+        order = None
+        if node.order:
+            order = self.visit(node.order, **kwargs)
+        if node.d_type == DerivativeType.DerivativeFraction:
+            if order:
+                content = "\\frac{\\mathbb{d}^" + order + upper + "}{\\mathbb{d}" + "{{{}}}^{}".format(lower, order) + "}"
+            else:
+                content = "\\frac{\\mathbb{d}" + upper + "}{\\mathbb{d}" + lower + "}"
+        elif node.d_type == DerivativeType.DerivativeSFraction:
+            if order:
+                content = "\\frac{\\mathbb{d}^" + order + "}{\\mathbb{d}" + "{{{}}}^{}".format(lower, order) + "}" + upper
+            else:
+                content = "\\frac{\\mathbb{d}" + "}{\\mathbb{d}" + lower + "}" + upper
+        return content
+
+    def visit_partial(self, node, **kwargs):
+        upper = self.visit(node.upper, **kwargs)
+        content = ''
+        lower_content = ''
+        for cur_index in range(len(node.lower_list)):
+            cur_lower = self.visit(node.lower_list[cur_index], **kwargs)
+            cur_lorder = self.visit(node.lorder_list[cur_index], **kwargs)
+            if cur_lorder != '1':
+                lower_content += "\\partial " + "{{{}}}^{}".format(cur_lower, cur_lorder)
+            else:
+                lower_content += "\\partial " + cur_lower
+        order = None
+        if node.order:
+            order = self.visit(node.order, **kwargs)
+        if node.d_type == DerivativeType.DerivativeFraction:
+            if order:
+                content = "\\frac{\\partial^" + order + upper + "}{" + lower_content + "}"
+            else:
+                content = "\\frac{\\partial " + upper + "}{" + lower_content + "}"
+        elif node.d_type == DerivativeType.DerivativeSFraction:
+            if order:
+                content = "\\frac{\\partial^" + order + "}{" + lower_content + "}" + upper
+            else:
+                content = "\\frac{\\partial}" + "}{" + lower_content + "}" + upper
+        return content
+
+    def visit_divergence(self, node, **kwargs):
+        return "\\nabla \\cdot" + self.visit(node.value, **kwargs)
+
+    def visit_gradient(self, node, **kwargs):
+        content = "\\nabla" 
+        if node.sub:
+            content += "_{" + self.visit(node.sub, **kwargs) + "}"
+        content += self.visit(node.value, **kwargs)
+        return content
+
+    def visit_laplace(self, node, **kwargs):
+        return "\\delta" + self.visit(node.value, **kwargs)
+
+    def visit_size(self, node, **kwargs):
+        return "\\#" + self.visit(node.param, **kwargs)
 
     def visit_optimize(self, node, **kwargs):
         assign_node = node.get_ancestor(IRNodeType.Assignment)
@@ -800,31 +1078,79 @@ class CodeGenLatex(CodeGen):
             content = 'atan2'
             param_info += node.separator + ' ' + self.visit(node.remain_params[0], **kwargs)
         elif node.func_type == MathFuncType.MathFuncExp:
-            content = 'exp'
+            return "e^{{{}}}".format(param_info)
         elif node.func_type == MathFuncType.MathFuncLog:
-            return " \log{{ {} }}".format(param_info)
+            return " \\log{{ {} }}".format(param_info)
         elif node.func_type == MathFuncType.MathFuncLog2:
-            return " \log_2{{ {} }}".format(param_info)
+            return " \\log_2{{ {} }}".format(param_info)
         elif node.func_type == MathFuncType.MathFuncLog10:
-            return " \log_{{10}}{{ {} }}".format(param_info)
+            return " \\log_{{10}}{{ {} }}".format(param_info)
         elif node.func_type == MathFuncType.MathFuncLn:
-            return " \ln{{ {} }}".format(param_info)
+            return " \\ln{{ {} }}".format(param_info)
         elif node.func_type == MathFuncType.MathFuncSqrt:
-            content = 'sqrt'
+            return " \\sqrt{{ {} }}".format(param_info)
         elif node.func_type == MathFuncType.MathFuncTrace:
             content = node.func_name
         elif node.func_type == MathFuncType.MathFuncDiag:
-            content = ' \mathop{\\text{diag}}'
+            content = ' \\mathop{\\text{diag}}'
+            if node.remain_params and len(node.remain_params) > 0:
+                # multi params
+                param_list = [param_info]
+                for remain in node.remain_params:
+                    remain_info = self.visit(remain, **kwargs)
+                    param_list.append(remain_info)
+                param_info = ', '.join(param_list)
+            return "{}\\left( {} \\right)".format(content, param_info)
         elif node.func_type == MathFuncType.MathFuncVec:
-            content = ' \mathop{\\text{vec}}'
+            content = ' \\mathop{\\text{vec}}'
+        elif node.func_type == MathFuncType.MathFuncInverseVec:
+            f_name = node.func_name
+            # if '⁻¹' in f_name:
+            #     f_name = "{vec}^{-1}"
+            content = ' \\text{' + f_name + '}'  
+            if node.remain_params and len(node.remain_params) > 0:
+                # multi params
+                param_list = []
+                for remain in node.remain_params:
+                    remain_info = self.visit(remain, **kwargs)
+                    param_list.append(remain_info)
+                if node.sub:
+                    content += '_{{{}}}'.format(', '.join(param_list))
+                    param_info = param_info
+                else:
+                    param_list.append(param_info)
+                    param_info = ', '.join(param_list)
         elif node.func_type == MathFuncType.MathFuncDet:
-            content = ' \mathop{\\text{det}}'
+            content = ' \\mathop{\\text{det}}'
         elif node.func_type == MathFuncType.MathFuncRank:
-            content = ' \mathop{\\text{rank}}'
+            content = ' \\mathop{\\text{rank}}'
         elif node.func_type == MathFuncType.MathFuncNull:
-            content = ' \mathop{\\text{null}}'
+            content = ' \\mathop{\\text{null}}'
         elif node.func_type == MathFuncType.MathFuncOrth:
-            content = ' \mathop{\\text{orth}}'
+            content = ' \\mathop{\\text{orth}}'
         elif node.func_type == MathFuncType.MathFuncInv:
-            content = ' \mathop{\\text{inv}}'
+            content = ' \\mathop{\\text{inv}}'
+        elif node.func_type == MathFuncType.MathFuncSVD:
+            content = ' \\mathop{\\text{svd}}'
+        elif node.func_type == MathFuncType.MathFuncMin or node.func_type == MathFuncType.MathFuncMax:
+            content = ' \\mathop{\\text{max}}'
+            if node.func_type == MathFuncType.MathFuncMin:
+                content = ' \\mathop{\\text{min}}'
+            if node.remain_params and len(node.remain_params) > 0:
+                # multi params
+                param_list = [param_info]
+                for remain in node.remain_params:
+                    remain_info = self.visit(remain, **kwargs)
+                    param_list.append(remain_info)
+                param_info = ', '.join(param_list)
         return "{}\\left( {} \\right)".format(content, param_info)
+
+    def visit_gp_func(self, node, **kwargs):
+        params_content_list = []
+        for param in node.params:
+            param_info = self.visit(param, **kwargs)
+            params_content_list.append(param_info)
+        content = node.func_name.replace('_', '\\_')
+        fmtstring = "\\mathit{{{}}}({})" if len(content) > 1 else "{}({})"
+        content = fmtstring.format(content, ', '.join(params_content_list))
+        return content

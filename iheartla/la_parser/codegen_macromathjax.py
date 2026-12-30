@@ -21,10 +21,25 @@ class CodeGenMacroMathjax(CodeGenMathjax):
         return symbol.replace('\\', "\\\\\\\\").replace('`', '').replace('"', '\\\\"').replace("'", "\\\\'")
 
     def visit_assignment(self, node, **kwargs):
+        if self.visiting_sum:
+            # in a sum's where (… where j, k = …): inline, not an equation of its own; the
+            # left-hand side's symbols are definitions, as in an equation
+            self.visiting_lhs = True
+            lhs_list = [self.visit(left, **kwargs) for left in node.left]
+            self.visiting_lhs = False
+            rhs_list = []
+            for right in node.right:
+                if right.is_node(IRNodeType.Expression) and right.value.is_node(IRNodeType.Factor) and right.value.sub:
+                    right = right.value.sub.value  # (no parentheses around a subexpression)
+                rhs_list.append(self.visit(right, **kwargs))
+            content = ','.join(lhs_list) + " {} ".format(assign_op_tex(node)) + ','.join(rhs_list)
+            self.code_frame.expr += content + '\n'
+            self.code_frame.expr_dict[node.raw_text] = content
+            return content
         sym_list = []
         for sym in node.symbols:
             sym_list.append("'{}'".format(self.convert_content(filter_subscript(sym))))
-        sym_list = list(set(sym_list))
+        sym_list = sorted(set(sym_list))
         sym_list.append("'{}'".format(self.convert_content(node.left[0].get_main_id())))
         if node.right[0].node_type == IRNodeType.Optimize:
             content = self.visit(node.right[0], **kwargs)
@@ -37,7 +52,7 @@ class CodeGenMacroMathjax(CodeGenMathjax):
             rhs_list = []
             for cur_index in range(len(node.right)):
                 rhs_list.append(self.visit(node.right[cur_index], **kwargs))
-            content = ','.join(lhs_list) + " & = " + ','.join(rhs_list)
+            content = ','.join(lhs_list) + " & {} ".format(assign_op_tex(node)) + ','.join(rhs_list)
         json = r"""{{"onclick":"event.stopPropagation(); onClickEq(this, '{}', [{}], false, [], [], '{}');"}}""".format(self.func_name, ', '.join(sym_list), base64.urlsafe_b64encode(node.raw_text.encode("utf-8")).decode("utf-8"))
         content = content + "\\\\" + "\\eqlabel{{ {} }}{{}}".format(json) + "\n"
         self.code_frame.expr += content
@@ -51,7 +66,7 @@ class CodeGenMacroMathjax(CodeGenMathjax):
             sym_list = []
             for sym in node.symbols:
                 sym_list.append("'{}'".format(self.convert_content(filter_subscript(sym))))
-            sym_list = list(set(sym_list))
+            sym_list = sorted(set(sym_list))
             json = r"""{{"onclick":"event.stopPropagation(); onClickEq(this, '{}', [{}], false, [], [], '{}', false);"}}""".format(
                 self.func_name, ', '.join(sym_list),
                 base64.urlsafe_b64encode(node.raw_text.encode("utf-8")).decode("utf-8"))
@@ -69,12 +84,15 @@ class CodeGenMacroMathjax(CodeGenMathjax):
         params_str = ''
         # raw local params
         local_param_list = []
-        if len(node.params) > 0:
-            for index in range(len(node.params)):
-                local_param_list.append("'{}'".format(self.convert_content(filter_subscript(node.params[index].get_name()))))
-                params_str += self.visit(node.params[index], **kwargs)
-                if index < len(node.params)-1:
-                    params_str += node.separators[index] + ''
+        for index in range(len(node.params)):
+            local_param_list.append("'{}'".format(self.convert_content(filter_subscript(node.params[index].get_name()))))
+        # the first n_subs parameters are the name's subscripts (Ω_f(𝐩)), as in LaTeX
+        for index in range(len(node.params) - node.n_subs):
+            params_str += self.visit(node.params[index + node.n_subs], **kwargs)
+            if index < len(node.params) - node.n_subs - 1:
+                params_str += node.separators[index] + ''
+        if node.n_subs > 0:
+            func_name = "{}_{{{}}}".format(func_name, ','.join(self.visit(node.params[index], **kwargs) for index in range(node.n_subs)))
         if node.def_type == LocalFuncDefType.LocalFuncDefParenthesis:
             def_params = '\\left( ' + params_str + ' \\right)'
         else:
@@ -86,7 +104,7 @@ class CodeGenMacroMathjax(CodeGenMathjax):
         sym_list = []
         for sym in node.symbols:
             sym_list.append("'{}'".format(self.convert_content(filter_subscript(sym))))
-        sym_list = list(set(sym_list))
+        sym_list = sorted(set(sym_list))
         sym_list.append("'{}'".format(self.convert_content(node.name.get_main_id())))
         json = r"""{{"onclick":"event.stopPropagation(); onClickEq(this, '{}', [{}], true, '{}', [{}], '{}');"}}""".format(
             self.func_name, ', '.join(sym_list), self.local_func_name, ', '.join(local_param_list), base64.urlsafe_b64encode(node.raw_text.encode("utf-8")).decode("utf-8"))

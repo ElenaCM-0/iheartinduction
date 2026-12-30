@@ -9,8 +9,9 @@ class LaVisualizer(object):
         self.tags = {}
         self.index = 0
         self.queue = []
+        self.cnt = 0
 
-    def visualize(self, node):
+    def visualize(self, node, pre_walk=True):
         self.reset()
         self.node = node
         self.ps = Digraph(name='pet-shop', node_attr={'shape': 'plaintext', 'fontsize': '12', 'height': '.1'}, edge_attr={'arrowsize': '.5', 'minlen': '1'})
@@ -41,7 +42,9 @@ class LaVisualizer(object):
                         if children is not None:
                             self.handleChild(children, cur_index, k)
         src = Source(self.ps.source)
-        src.render('AST', view=False)
+        self.cnt += 1
+        pre = "_PRE" if pre_walk else ""
+        src.render("AST{}_{}".format(pre, self.cnt), view=False)
 
     def handleChild(self, child, cur_index, k):
         if isinstance(child, Node):
@@ -56,7 +59,22 @@ class LaVisualizer(object):
                 self.index += 1
             self.ps.edge(str(cur_index), str(node_index))
         else:
-            self.ps.node(name=str(self.index), label=k + ":" + child)
+            if isinstance(child, list):
+                # e.g.: partial derivative
+                content = "".join(['' if isinstance(c, Node) else str(c) for c in child])
+            else:
+                if isinstance(child, tuple):
+                    # identifier in simplified grammar: due to tatsu regex update
+                    content = child[0].text
+                elif isinstance(child, dict):
+                    for k, v in child.items():
+                        if k != "parseinfo":
+                            children = getattr(child, k)
+                            content = str(children)
+                            break
+                else:
+                    content = str(child)
+            self.ps.node(name=str(self.index), label=str(k) + ":" + content)
             self.ps.edge(str(cur_index), str(self.index))
             self.index += 1
 

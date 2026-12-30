@@ -1,7 +1,12 @@
+import regex
+import sys
+sys.modules["re"] = regex
+import tatsu
 import iheartla.la_tools.la_helper as la_helper
+from iheartla.la_tools.la_helper import *
 from iheartla.la_tools.la_helper import DEBUG_MODE
 from iheartla.la_tools.la_logger import LaLogger
-from iheartla.la_parser.parser import compile_la_content, ParserTypeEnum
+from iheartla.la_parser.parser import compile_la_content, ParserTypeEnumDefaults
 import inspect
 import logging
 import argparse
@@ -30,7 +35,7 @@ def IHLA(content, ret=None, mapping={}):
                 found = True
                 break
         assert found, "Missing parameter {} for iheartla code".format(param)
-    lib_content = code_frame.include + code_frame.struct + '\n' + 'instance = iheartla({})'.format(','.join(var_data.params))
+    lib_content = code_frame.include + code_frame.namespace + code_frame.struct + '\n' + 'instance = iheartla({})'.format(','.join(var_data.params))
     exec(lib_content, globals(), loc)
     if ret is not None and ret in var_data.lhs:
         return getattr(loc['instance'], ret)
@@ -40,8 +45,9 @@ def IHLA(content, ret=None, mapping={}):
 if __name__ == '__main__':
     ##!# Parse input arguments to process file
     LaLogger.getInstance().set_level(logging.DEBUG if DEBUG_MODE else logging.ERROR)
-    arg_parser = argparse.ArgumentParser(description='I Heart LA')
-    arg_parser.add_argument('-o', '--output', help='The output language', choices = ['numpy', 'eigen', 'latex','matlab'])
+    la_debug("tatsu version: {}".format(tatsu.__version__))
+    arg_parser = argparse.ArgumentParser(description='The HeartLang Compiler')
+    arg_parser.add_argument('-o', '--output', help='The output language(s), comma-separated: numpy, eigen, latex, mathjax, matlab (e.g. -o numpy,eigen)')
     # arg_parser.add_argument('-i', '--input', help='File name containing I heart LA source code')
     arg_parser.add_argument('--GUI', action='store_true', help='Launch the GUI editor')
     arg_parser.add_argument('--regenerate-grammar', action='store_true', help='Regenerate grammar files')
@@ -49,9 +55,9 @@ if __name__ == '__main__':
     arg_parser.add_argument('input', nargs='*', help='The I Heart LA files to compile.')
     args = arg_parser.parse_args()
     if args.regenerate_grammar:
-        la_helper.DEBUG_PARSER = True
-        from iheartla.la_tools.parser_manager import recreate_local_parser_cache
-        recreate_local_parser_cache()
+        # (the parsers in la_local_parsers/ are TatSu's output for the EBNF in la_grammar/)
+        from iheartla.la_grammar import update_parsers
+        sys.exit(update_parsers.main([]))
     else:
         from iheartla.compiler import show_gui
         from iheartla.la_parser.parser import compile_la_file, ParserTypeEnum
@@ -66,7 +72,8 @@ if __name__ == '__main__':
                 parser_type = ParserTypeEnum.INVALID
                 out_list = args.output.split(",")
                 for out in out_list:
-                    assert out in out_dict, "Parameters after -o or --output can only be numpy, eigen, latex, or matlab"
+                    if out not in out_dict:
+                        arg_parser.error("Parameters after -o or --output can only be numpy, eigen, latex, mathjax, or matlab")
                     parser_type = parser_type | out_dict[out]
             try:
                 for input in args.input: compile_la_file(input, parser_type)
@@ -74,3 +81,7 @@ if __name__ == '__main__':
                 exit(1)
         else:
             show_gui()
+
+
+if __name__ == '__main__':
+    main()

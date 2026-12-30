@@ -1,39 +1,9 @@
 ##!#HERE# Add keyword
-KEYWORDS = r"""
-BUILTIN_KEYWORDS
-    =
-    | DERIVATIVE
-    | WHERE
-    | GIVEN
-    | SUM
-    | MIN
-    | MAX
-    | ARGMIN
-    | ARGMAX
-    | INT
-    | IF
-    | OTHERWISE
-    | IN
-    | EXP
-    | LOG
-    | LN
-    | SQRT
-    | SUBJECT_TO
-    | FROM
-    | PI
-    | '|'
-    | /ℝ/|/ℤ/ | /ᵀ/
-    #| SIN | COS | ASIN | ARCSIN | ACOS | ARCCOS | TAN | ATAN | ARCTAN | ATAN2
-    | WITH
-    | INITIAL
-    | AND
-    | OR
-    | PROOF
-    ;
-
+KEYS = r"""
 TRACE = /trace/;
 TR = /tr/;
 VEC = /vec/;
+INVERSEVEC = /inversevec/ | /vec⁻¹/;
 DIAG = /diag/;
 INV = /inv/;
 DET = /det/;
@@ -41,10 +11,11 @@ RANK = /rank/;
 NULL = /null/;
 ORTH = /orth/;
 QR = /qr/;
-DERIVATIVE = /∂/;
+DERIVATIVE = /𝕕/;
+PARTIAL = /∂/;
 WHERE = /where/;
 GIVEN = /given/;
-SUM = /sum/ | /∑/;
+SUM = /sum/ | /∑/;  
 MIN = /min/;
 MAX = /max/;
 ARGMIN = /argmin/;
@@ -88,4 +59,108 @@ INITIAL = /initial/;
 AND = /and/;
 OR = /or/;
 PROOF = /Proof/;
+DELTA = /[Δ]/;
+NABLA = /∇/;
+PRIME = /'/;
+UDOT = /[\u0307]/;   
+UDDOT = /[\u0308]/;   
+SOLVE = /solve/ | /Solve/ | /SOLVE/;
+SUBSET = /⊂/;
+AS = /as/;
+POUND = /#/;
+FOR = /for/;
+SCALAR = /scalar/;
+VECTOR = /vector/;
+MATRIX = /matrix/;
+VERTEXSET = /[Vv]ertex[Ss]et/;
+EDGESET = /[Ee]dge[Ss]et/;
+FACESET = /[Ff]ace[Ss]et/;
+TETSET = /[Cc]ell[Ss]et/;
+SIMPLICIALSET = /[Cc]ellular[Ss]et/;
+EDGEMESH = /[Ee]dge[Mm]esh/;
+FACEMESH = /[Ff]ace[Mm]esh/;
+CELLMESH = /[Cc]ell[Mm]esh/;
+INDEX = /index/;
+VERTICES = /vertices/;
+EDGES = /edges/;
+FACES = /faces/;
+TETS = /cells/;
+TUPLE = /tuple/;
+SEQUENCE = /sequence/;
+SVD = /svd/;
+"""
+
+KEYWORDS = KEYS + r"""
+BUILTIN_KEYWORDS
+    =
+    | WHERE
+    | GIVEN
+    | /sum/
+    | MIN
+    | MAX
+    | ARGMIN
+    | ARGMAX
+    | INT
+    | IF
+    | OTHERWISE
+    | IN
+    | EXP
+    | LOG
+    | LN
+    | SQRT
+    | SUBJECT_TO
+    | FROM
+    | PROOF
+    | PI
+    | /ℝ/|/ℤ/
+    | SCALAR | VECTOR | MATRIX
+    #| SIN | COS | ASIN | ARCSIN | ACOS | ARCCOS | TAN | ATAN | ARCTAN | ATAN2
+    | WITH
+    | INITIAL
+    | AND
+    | OR
+    | DELTA | NABLA | DERIVATIVE 
+    # | PARTIAL  can't be matched as identifiers
+    | SOLVE
+    | PRIME
+    | SUBSET
+    | AS
+    | POUND
+    | FOR
+    | VERTEXSET
+    | EDGESET
+    | FACESET
+    | TETSET
+    | SIMPLICIALSET
+    | EDGEMESH
+    | FACEMESH
+    | CELLMESH
+    | SPARSE
+    | INDEX
+    | VERTICES
+    | EDGES
+    | FACES
+    | TETS
+    | TUPLE
+    | SEQUENCE
+    ;
+    
+NOT_PREFIX_KEYWORD
+    = 
+    POUND
+    | DELTA
+    | NABLA
+    | IN
+    | DERIVATIVE
+    # symbols juxtapose rather than prefix a name: πd is π times d (only ∑ of SUM, not sum)
+    | PI
+    | /ℝ/ | /ℤ/
+    | /∑/
+    | SUBSET
+    ;
+    
+PREFIX_KEYWORD 
+    = 
+    !NOT_PREFIX_KEYWORD( KEYWORDS )
+    ;
 """

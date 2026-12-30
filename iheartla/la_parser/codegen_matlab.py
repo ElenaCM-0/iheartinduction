@@ -1,7 +1,6 @@
 from .codegen import *
 from .type_walker import *
 import keyword
-from .. la_tools.la_helper import filter_symbol
 
 
 class CodeGenMatlab(CodeGen):
@@ -26,6 +25,13 @@ class CodeGenMatlab(CodeGen):
         check_list = []
         if len(self.get_cur_param_data().arith_dim_list) > 0:
             check_list = ['    assert( mod({}, 1) == 0.0 );'.format(dims) for dims in self.get_cur_param_data().arith_dim_list]
+        return check_list
+
+    def get_set_checking_str(self):
+        check_list = []
+        if len(self.get_cur_param_data().set_checking) > 0:
+            for key, value in self.get_cur_param_data().set_checking.items():
+                check_list.append('    assert( ismember({}, {}) );'.format(key, value))
         return check_list
 
     def randn_str(self,sizes=[]):
@@ -134,6 +140,42 @@ class CodeGenMatlab(CodeGen):
         # #     anon_str += self.get_rand_test_str(func_type.ret, rand_int_max)+";"
         # test_content.append(anon_str)
         return test_content
+    def get_type_test_in_set(self, ele_type, rand_int_max):
+        test_content = []
+        if ele_type.is_matrix():
+            element_type = ele_type.element_type
+            if isinstance(element_type, LaVarType):
+                if ele_type.sparse:
+                    if element_type.is_scalar() and element_type.is_int:
+                        test_content.append('sparse.random({}, {}, dtype=np.int64, density=0.25)'.format(ele_type.rows, ele_type.cols))
+                    else:
+                        test_content.append('sparse.random({}, {}, dtype=np.float64, density=0.25)'.format(ele_type.rows, ele_type.cols))
+                else:
+                    # dense
+                    if element_type.is_scalar() and element_type.is_int:
+                        test_content.append('randi({}, {}, {})'.format(rand_int_max, ele_type.rows, ele_type.cols))
+                    else:
+                        test_content.append('randn({}, {})'.format(ele_type.rows, ele_type.cols))
+            else:
+                if ele_type.sparse:
+                    test_content.append('sparse.random({}, {}, dtype=np.float64, density=0.25)'.format(ele_type.rows, ele_type.cols))
+                else:
+                    test_content.append('randi({}, {})'.format(ele_type.rows, ele_type.cols))
+        elif ele_type.is_vector():
+            element_type = ele_type.element_type
+            if isinstance(element_type, LaVarType):
+                if element_type.is_scalar() and element_type.is_int:
+                    test_content.append('randi({}, {})'.format(rand_int_max, ele_type.rows))
+                else:
+                    test_content.append('randn({}, 1)'.format(ele_type.rows))
+            else:
+                    test_content.append('randn({}, 1)'.format(ele_type.rows))
+        elif ele_type.is_scalar():
+            if ele_type.is_int:
+                test_content.append('randi({})'.format(rand_int_max))
+            else:
+                test_content.append('randn()')
+        return ','.join(test_content)
 
     def get_set_test_list(self, parameter, dim_name, ind_name, la_type, rand_int_max, test_indent='    '):
         test_content = []
@@ -142,10 +184,13 @@ class CodeGenMatlab(CodeGen):
         test_content.append('for {} = 1:{} '.format(ind_name, dim_name))
         gen_list = []
         for i in range(la_type.size):
-            if la_type.int_list[i]:
-                gen_list.append('randi({})'.format(rand_int_max))
+            if la_type.type_list[i].is_set():
+                # sub element is also a set
+                new_set_name = parameter+"_"+str(i)
+                gen_list.append(new_set_name)
+                test_content += self.get_set_test_list(new_set_name, dim_name+"_"+str(i), ind_name+"_"+str(i), la_type.type_list[i], rand_int_max, pre)
             else:
-                gen_list.append('randn()')
+                gen_list.append(self.get_type_test_in_set(la_type.type_list[i], rand_int_max))
         test_content.append('    {} = [{};'.format(parameter, parameter) + ', '.join(gen_list) + '];')
         test_content.append('end')
         test_content = ['{}{}'.format(test_indent, line) for line in test_content]
@@ -187,9 +232,27 @@ class CodeGenMatlab(CodeGen):
                                                                         ', '.join(module.params))
                 else:
                     init_struct += "    {}_ = {}();\n".format(module.name, module.name)
-                for sym in module.syms:
-                    init_var += "    {} = {}_.{};\n".format(sym, module.name, sym)
+                for cur_index in range(len(module.syms)):
+                    sym = module.syms[cur_index]
+                    if self.symtable[module.r_syms[cur_index]].is_function():
+                        init_var += self.copy_func_impl(sym, module.r_syms[cur_index], module.name,
+                                                                 self.symtable[module.r_syms[cur_index]])
+                    else:
+                        init_var += "        {} = {}_.{};\n".format(module.r_syms[cur_index], module.name, sym)
         return def_struct + init_struct + init_var
+
+    def copy_func_impl(self, sym, r_syms, module_name, func_type):
+        """implement function from other modules"""
+        content_list = []
+        if not func_type.is_overloaded():
+            content_list.append("    {} = {}_.{};\n".format(r_syms, module_name, sym))
+        else:
+            for c_index in range(len(func_type.func_list)):
+                c_type = func_type.func_list[c_index]
+                c_name = func_type.fname_list[c_index]
+                p_name = func_type.pre_fname_list[c_index]
+                content_list.append("    {} = @{}_.{};\n".format(c_name, module_name, p_name))
+        return ''.join(content_list)
 
     def get_struct_definition(self, init_content):
         ret_name = self.get_result_name()
@@ -280,7 +343,7 @@ class CodeGenMatlab(CodeGen):
                                     test_content.append(test_indent+"    {} = {};".format(key, self.randi_str(rand_int_max)))
                                 else:
                                     test_content.append(test_indent+"    {} = {};".format(key, int_dim))
-                                for same_key in cur_set:
+                                for same_key in sorted(cur_set, key=str):  # deterministic order
                                     if same_key != key:
                                         dim_defined_list.append(same_key)
                                         if not isinstance(same_key, int):
@@ -335,7 +398,7 @@ class CodeGenMatlab(CodeGen):
                     test_content.append(test_indent+'    for i = 1:{}'.format(self.get_sym_type(parameter).size))
                     if isinstance(data_type, LaVarType) and data_type.is_scalar() and data_type.is_int:
                         test_content.append(test_indent+
-                            '        {}.append(sparse.random({}, {}, dtype=np.integer, density=0.25))'.format(parameter, ele_type.rows, ele_type.cols))
+                            '        {}.append(sparse.random({}, {}, dtype=np.int64, density=0.25))'.format(parameter, ele_type.rows, ele_type.cols))
                     else:
                         test_content.append(test_indent+
                             '        {}.append(sparse.random({}, {}, dtype=np.float64, density=0.25))'.format(parameter, ele_type.rows,
@@ -389,7 +452,7 @@ class CodeGenMatlab(CodeGen):
                         sizes = [self.get_sym_type(parameter).size]
                     if isinstance(data_type, LaVarType):
                         if data_type.is_scalar() and data_type.is_int:
-                            #type_declare.append('    {} = np.asarray({}, dtype=np.int)'.format(parameter, parameter))
+                            #type_declare.append('    {} = np.asarray({}, dtype=np.int64)'.format(parameter, parameter))
                             if parameter not in test_generated_sym_set and not ele_type.is_dynamic():
                                 test_content.append('        {} = {};'.format(parameter, self.randi_str(rand_int_max,sizes)))
                         elif ele_type.is_set():
@@ -418,7 +481,7 @@ class CodeGenMatlab(CodeGen):
                             test_content.append('        end')
                             #test_content.append('    {} = np.asarray({})'.format(parameter, parameter))
                         else:
-                            #type_declare.append('    {} = np.asarray({}, dtype={})'.format(parameter, parameter, "np.integer" if ele_type.is_integer_element() else "np.float64"))
+                            #type_declare.append('    {} = np.asarray({}, dtype={})'.format(parameter, parameter, "np.int64" if ele_type.is_integer_element() else "np.float64"))
                             test_content.append('        {} = {};'.format(parameter, self.randn_str(sizes)))
             elif self.get_sym_type(parameter).is_matrix():
                 element_type = self.get_sym_type(parameter).element_type
@@ -426,7 +489,7 @@ class CodeGenMatlab(CodeGen):
                     if self.get_sym_type(parameter).sparse:
                         if element_type.is_scalar() and element_type.is_int:
                             test_content.append(test_indent+
-                                '    {} = sparse.random({}, {}, dtype=np.integer, density=0.25)'.format(parameter, self.get_sym_type(parameter).rows,
+                                '    {} = sparse.random({}, {}, dtype=np.int64, density=0.25)'.format(parameter, self.get_sym_type(parameter).rows,
                                                                           self.get_sym_type(parameter).cols))
                         else:
                             test_content.append(test_indent+
@@ -437,7 +500,7 @@ class CodeGenMatlab(CodeGen):
                         if element_type.is_scalar() and element_type.is_int:
                             # Alec: I don't understand what this was doing for python,
                             # so I don't know if it would be important for matlab
-                            #type_declare.append('    {} = np.asarray({}, dtype=np.integer)'.format(parameter, parameter))
+                            #type_declare.append('    {} = np.asarray({}, dtype=np.int64)'.format(parameter, parameter))
                             test_content.append(test_indent+'    {} = randi({}, {}, {});'.format(parameter, rand_int_max, self.get_sym_type(parameter).rows, self.get_sym_type(parameter).cols))
                         else:
                             # Alec: I don't understand what this was doing for python,
@@ -458,7 +521,7 @@ class CodeGenMatlab(CodeGen):
                 type_declare.append('    {} = reshape({},[],1);'.format(parameter, parameter))
                 if isinstance(element_type, LaVarType):
                     if element_type.is_scalar() and element_type.is_int:
-                        #type_declare.append('    {} = np.asarray({}, dtype=np.integer)'.format(parameter, parameter))
+                        #type_declare.append('    {} = np.asarray({}, dtype=np.int64)'.format(parameter, parameter))
                         test_content.append(test_indent+'    {} = randi({}, {});'.format(parameter, rand_int_max, self.get_sym_type(parameter).rows))
                     else:
                         #type_declare.append('    {} = np.asarray({}, dtype=np.float64)'.format(parameter, parameter))
@@ -547,13 +610,14 @@ class CodeGenMatlab(CodeGen):
         # test
         test_function += test_content
         test_function.append(test_indent+'end')
-        if len(self.parameters) > 0:
-            content += '    if nargin==0\n'
-            content += "        warning('generating random input data');\n"
-            content += "        [{}] = {}();\n".format(', '.join(self.parameters), rand_func_name)
-            content += '    end\n'
-            content += '\n'.join(test_function)
-            content += '\n\n'
+        if not self.class_only:
+            if len(self.parameters) > 0:
+                content += '    if nargin==0\n'
+                content += "        warning('generating random input data');\n"
+                content += "        [{}] = {}();\n".format(', '.join(self.parameters), rand_func_name)
+                content += '    end\n'
+                content += '\n'.join(test_function)
+                content += '\n\n'
         #else:
         #    # Alec: I don't understand what/when this would be doing something 
         #    content += "        {}();\n".format(rand_func_name)
@@ -564,34 +628,50 @@ class CodeGenMatlab(CodeGen):
         content += dim_content
         type_checks += self.get_dim_check_str()
         type_checks += self.get_arith_dim_check_str()
+        type_checks += self.get_set_checking_str()
         if len(type_checks) > 0:
             content += '\n'.join(type_checks) + '\n\n'
         #
         # statements
+        mesh_content = ""
         stats_content = self.get_module_str()
         for index in range(len(node.stmts)):
             ret_str = ''
+            cur_stats_content = ''
             if index == len(node.stmts) - 1:
-                if type(node.stmts[index]).__name__ != 'AssignNode':
-                    if type(node.stmts[index]).__name__ == 'LocalFuncNode':
+                if not node.stmts[index].is_node(IRNodeType.Assignment) and not node.stmts[index].is_node(IRNodeType.Destructuring) and not node.stmts[index].is_node(IRNodeType.Equation):
+                    if node.stmts[index].is_node(IRNodeType.LocalFunc):
                         self.visit(node.stmts[index], **kwargs)
+                        continue
+                    elif node.stmts[index].is_node(IRNodeType.OdeFirstOrder):
+                        cur_stats_content += self.visit(node.stmts[index], **kwargs).content
                         continue
                     kwargs[LHS] = self.ret_symbol
                     ret_str = "    " + self.ret_symbol + ' = '
             else:
-                if type(node.stmts[index]).__name__ != 'AssignNode':
+                if not node.stmts[index].is_node(IRNodeType.Assignment) and not node.stmts[index].is_node(IRNodeType.Destructuring) and not node.stmts[index].is_node(IRNodeType.Equation):
                     # meaningless
-                    if type(node.stmts[index]).__name__ == 'LocalFuncNode':
+                    if node.stmts[index].is_node(IRNodeType.LocalFunc):
                         self.visit(node.stmts[index], **kwargs)
+                    elif node.stmts[index].is_node(IRNodeType.OdeFirstOrder):
+                        cur_stats_content += self.visit(node.stmts[index], **kwargs).content
                     continue
             stat_info = self.visit(node.stmts[index], **kwargs)
             if stat_info.pre_list:
-                stats_content += "".join(stat_info.pre_list)
-            stats_content += ret_str + stat_info.content
+                cur_stats_content += "".join(stat_info.pre_list)
+            cur_stats_content += ret_str + stat_info.content
+            if index in node.meshset_list:
+                mesh_content += cur_stats_content
+            else:
+                stats_content += cur_stats_content
             if index == len(node.stmts) - 1:
                 if type(node.stmts[index]).__name__ != 'AssignNode':
                     stats_content += ';\n'
-
+        mesh_dim_list = []
+        for mesh, data in self.mesh_dict.items():
+            mesh_dim_list.append("    {} = {}.n_vertices();\n".format(data.la_type.vi_size, mesh))
+            mesh_dim_list.append("    {} = {}.n_edges();\n".format(data.la_type.ei_size, mesh))
+            mesh_dim_list.append("    {} = {}.n_faces();\n".format(data.la_type.fi_size, mesh))
         stats_content += self.local_func_def + self.get_struct_definition('')
         content += stats_content
 
@@ -599,10 +679,12 @@ class CodeGenMatlab(CodeGen):
         # convert special string in identifiers
         declaration_content = self.trim_content(declaration_content)
         content = self.trim_content(content)
-        self.code_frame.struct = declaration_content + comment_content + content
-        return declaration_content + comment_content + content
+        self.code_frame.struct = declaration_content + comment_content + ''.join(mesh_dim_list) + self.trim_content(mesh_content) + content
+        return declaration_content + comment_content + ''.join(mesh_dim_list) + self.trim_content(mesh_content) + content
 
     def visit_summation(self, node, **kwargs):
+        self.push_scope(node.scope_name)
+        expr_sign = '-' if node.sign else ''
         target_var = []
         # sub = self.visit(node.id).content
         def set_name_conventions(sub):
@@ -630,6 +712,7 @@ class CodeGenMatlab(CodeGen):
             name_convention = set_name_conventions(sub)
         for sym, subs in node.sym_dict.items():
             target_var.append(sym)
+        target_var = sorted(set(target_var))  # deterministic: node.symbols is a set, whose order depends on the hash seed
         # self.add_name_conventions(name_convention)
         #
         assign_id = node.symbol
@@ -653,6 +736,140 @@ class CodeGenMatlab(CodeGen):
             content.append("{} = 0;\n".format(assign_id))
         if node.enum_list:
             range_info = self.visit(node.range, **kwargs)
+            range_name = self.generate_var_name('range')
+            index_name = self.generate_var_name('index')
+            content.append('{} = {};\n'.format(range_name, range_info.content))
+            content.append('for {} = 1:length({})\n'.format(index_name, range_name))
+            extra_content = ''
+            if len(node.enum_list) == 1:
+                content.append('    {} = {}({});\n'.format(node.enum_list[0], range_name, index_name))
+            else:
+                for i in range(len(node.enum_list)):
+                    content.append('    {} = {}({}, {});\n'.format(node.enum_list[i], range_name, index_name, i+1))
+            exp_pre_list = []
+            if exp_info.pre_list:  # catch pre_list
+                list_content = "".join(exp_info.pre_list)
+                # content += exp_info.pre_list
+                list_content = list_content.split('\n')
+                for index in range(len(list_content)):
+                    if index != len(list_content) - 1:
+                        exp_pre_list.append(list_content[index] + '\n')
+            content += exp_pre_list
+            # exp_str
+            if len(node.extra_list) > 0:
+                for et in node.extra_list:
+                    extra_info = self.visit(et, **kwargs)
+                    content += [self.get_str_of_list_with_prefix([extra_info.content], '    ')]
+            content.append(str("    " + assign_id + " = " + assign_id + " + " + expr_sign + exp_str + ';\n'))
+            content[0] = "    " + content[0]
+            content.append('end\n')
+            self.del_name_conventions(name_convention)
+            self.pop_scope()
+            return CodeNodeInfo(assign_id, pre_list=["    ".join(content)])
+        sym_info = node.sym_dict[target_var[0]]
+        if node.lower:
+            # explicit range
+            lower_info = self.visit(node.lower, **kwargs)
+            upper_info = self.visit(node.upper, **kwargs)
+            content += lower_info.pre_list
+            content += upper_info.pre_list
+            content.append(
+                "for {} = {}:{}\n".format(sub, lower_info.content, upper_info.content))
+        else:
+            # implicit range
+            if self.get_sym_type(target_var[0]).is_matrix():
+                if sub == sym_info[0]:
+                    content.append("for {} = 1:size({},1)\n".format(sub, target_var[0]))
+                else:
+                    content.append("for {} = 1:size({},2)\n".format(sub, target_var[0]))
+            elif self.get_sym_type(target_var[0]).is_sequence():
+                sym_list = node.sym_dict[target_var[0]]
+                sub_index = sym_list.index(sub)
+                if sub_index == 0:
+                    size_str = "{}, 1".format(target_var[0])
+                elif sub_index == 1:
+                    if self.get_sym_type(target_var[0]).element_type.is_dynamic_row():
+                        size_str = "{}{{{}}}, 1".format(self.convert_bound_symbol(target_var[0]), sym_list[0])
+                    else:
+                        size_str = "{}".format(self.get_sym_type(target_var[0]).element_type.rows)
+                else:
+                    if self.get_sym_type(target_var[0]).element_type.is_dynamic_col():
+                        size_str = "{}{{{}}}, 2".format(self.convert_bound_symbol(target_var[0]), sym_list[0])
+                    else:
+                        size_str = "{}".format(self.get_sym_type(target_var[0]).element_type.cols)
+                content.append("for {} = 1:size({})\n".format(sub, size_str))
+            else:
+                content.append("for {} = 1:size({},1)\n".format(sub, self.convert_bound_symbol(target_var[0])))
+        if exp_info.pre_list:   # catch pre_list
+            list_content = "".join(exp_info.pre_list)
+            # content += exp_info.pre_list
+            list_content = list_content.split('\n')
+            for index in range(len(list_content)):
+                if index != len(list_content)-1:
+                    content.append(list_content[index] + '\n')
+        # exp_str
+        if len(node.extra_list) > 0:
+            for et in node.extra_list:
+                extra_info = self.visit(et, **kwargs)
+                content += [self.get_str_of_list_with_prefix([extra_info.content], '    ')]
+        # only one sub for now
+        indent = str("    ")
+        if node.cond:
+            content.append("    " + cond_content)
+            indent += "  "
+        content.append(str(indent + assign_id + " = " + assign_id + " + " + expr_sign + exp_str + ';\n'))
+        content[0] = "    " + content[0]
+        if node.cond:
+            content.append("    end\n")
+        content.append("end\n")
+        self.pop_scope()
+        return CodeNodeInfo(assign_id, pre_list=["    ".join(content)])
+
+    def visit_union_sequence(self, node, **kwargs):
+        self.push_scope(node.scope_name)
+        target_var = []
+        # sub = self.visit(node.id).content
+        def set_name_conventions(sub):
+            # name convention
+            name_convention = {}
+            for var in node.symbols:
+                if self.contain_subscript(var):
+                    var_ids = self.get_id_and_subs(var)
+                    var_subs = var_ids[1]
+                    for var_sub in var_subs:
+                        if sub == var_sub:
+                            target_var.append(var_ids[0])
+                    if len(var_ids[1]) > 1:  # matrix
+                        name_convention[var] = "{}({}, {})".format(var_ids[0], var_ids[1][0], var_ids[1][1])
+                    else:
+                        name_convention[var] = "{}({})".format(var_ids[0], var_ids[1][0])
+            self.add_name_conventions(name_convention)
+            return name_convention
+        if node.enum_list:
+            name_convention = {}
+            for sub in node.enum_list:
+                name_convention.update(set_name_conventions(sub))
+        else:
+            sub = self.visit(node.id).content
+            name_convention = set_name_conventions(sub)
+        for sym, subs in node.sym_dict.items():
+            target_var.append(sym)
+        target_var = sorted(set(target_var))  # deterministic: node.symbols is a set, whose order depends on the hash seed
+        # self.add_name_conventions(name_convention)
+        #
+        assign_id = node.symbol
+        cond_content = ""
+        if node.cond:
+            cond_info = self.visit(node.cond, **kwargs)
+            cond_content = "if " + cond_info.content + "\n"
+        kwargs[WALK_TYPE] = WalkTypeEnum.RETRIEVE_EXPRESSION
+        content = []
+        exp_info = self.visit(node.exp)
+        exp_str = exp_info.content
+        assign_id_type = self.get_sym_type(assign_id)
+        content.append("{} = [];\n".format(assign_id))
+        if node.enum_list:
+            range_info = self.visit(node.range, **kwargs)
             index_name = self.generate_var_name('index')
             content.append('for {} = 1:size({}, 1)\n'.format(index_name, range_info.content))
             extra_content = ''
@@ -667,33 +884,27 @@ class CodeGenMatlab(CodeGen):
                     if index != len(list_content) - 1:
                         exp_pre_list.append(list_content[index] + '\n')
             content += exp_pre_list
-            content.append(str("    " + assign_id + " += " + exp_str + ';\n'))
+            # exp_str
+            if len(node.extra_list) > 0:
+                for et in node.extra_list:
+                    extra_info = self.visit(et, **kwargs)
+                    content += [self.get_str_of_list_with_prefix([extra_info.content], '    ')]
+            content.append(str("    " + assign_id + " = " + "union({}, {})".format(assign_id, exp_str) + ';\n'))
             content[0] = "    " + content[0]
             self.del_name_conventions(name_convention)
+            self.pop_scope()
             return CodeNodeInfo(assign_id, pre_list=["    ".join(content)])
         sym_info = node.sym_dict[target_var[0]]
-        if self.get_sym_type(target_var[0]).is_matrix():
-            if sub == sym_info[0]:
-                content.append("for {} = 1:size({},1)\n".format(sub, target_var[0]))
-            else:
-                content.append("for {} = 1:size({},2)\n".format(sub, target_var[0]))
-        elif self.get_sym_type(target_var[0]).is_sequence():
-            sym_list = node.sym_dict[target_var[0]]
-            sub_index = sym_list.index(sub)
-            if sub_index == 0:
-                size_str = "{}, 1".format(target_var[0])
-            elif sub_index == 1:
-                if self.get_sym_type(target_var[0]).element_type.is_dynamic_row():
-                    size_str = "{}{{{}}}, 1".format(self.convert_bound_symbol(target_var[0]), sym_list[0])
-                else:
-                    size_str = "{}".format(self.get_sym_type(target_var[0]).element_type.rows)
-            else:
-                if self.get_sym_type(target_var[0]).element_type.is_dynamic_col():
-                    size_str = "{}{{{}}}, 2".format(self.convert_bound_symbol(target_var[0]), sym_list[0])
-                else:
-                    size_str = "{}".format(self.get_sym_type(target_var[0]).element_type.cols)
-            content.append("for {} = 1:size({})\n".format(sub, size_str))
+        if node.lower:
+            # explicit range
+            lower_info = self.visit(node.lower, **kwargs)
+            upper_info = self.visit(node.upper, **kwargs)
+            content += lower_info.pre_list
+            content += upper_info.pre_list
+            content.append(
+                "for {} = {}:{}\n".format(sub, lower_info.content, upper_info.content))
         else:
+            # implicit range
             content.append("for {} = 1:size({},1)\n".format(sub, self.convert_bound_symbol(target_var[0])))
         if exp_info.pre_list:   # catch pre_list
             list_content = "".join(exp_info.pre_list)
@@ -702,22 +913,50 @@ class CodeGenMatlab(CodeGen):
             for index in range(len(list_content)):
                 if index != len(list_content)-1:
                     content.append(list_content[index] + '\n')
+        # exp_str
+        if len(node.extra_list) > 0:
+            for et in node.extra_list:
+                extra_info = self.visit(et, **kwargs)
+                content += [self.get_str_of_list_with_prefix([extra_info.content], '    ')]
         # only one sub for now
         indent = str("    ")
         if node.cond:
             content.append("    " + cond_content)
             indent += "  "
-        content.append(str(indent + assign_id + " = " + assign_id + " + " + exp_str + ';\n'))
+        content.append(str(indent + assign_id + " = " + "union({}, {})".format(assign_id, exp_str) + ';\n'))
         content[0] = "    " + content[0]
         if node.cond:
             content.append("    end\n")
         content.append("end\n")
+        self.pop_scope()
         return CodeNodeInfo(assign_id, pre_list=["    ".join(content)])
+
+    def visit_function(self, node, **kwargs):
+        name_info = self.visit(node.name, **kwargs)
+        func_name = name_info.content
+        original_name = filter_symbol(node.name.get_main_id())
+        if self.get_sym_type(original_name).is_overloaded() and node.identity_name:
+            func_name = filter_symbol(node.identity_name)
+        func_name = self.convert_overloaded_name(func_name)
+        pre_list = []
+        params = []
+        if node.params:
+            for param in node.params:
+                param_info = self.visit(param, **kwargs)
+                params.append(param_info.content)
+                pre_list += param_info.pre_list
+        if self.visiting_diff_eq:
+            if self.visiting_diff_init:
+                return CodeNodeInfo(','.join(params), pre_list)
+            return name_info
+        content = "{}({})".format(func_name, ', '.join(params))
+        return CodeNodeInfo(content, pre_list)
 
     def visit_local_func(self, node, **kwargs):
         self.local_func_parsing = True
+        self.push_scope(node.scope_name)
         name_info = self.visit(node.name, **kwargs)
-        self.local_func_name = name_info.content  # function name when visiting expressions
+        self.local_func_name = node.identity_name  # function name when visiting expressions
         param_list = []
         for parameter in node.params:
             param_info = self.visit(parameter, **kwargs)
@@ -742,21 +981,45 @@ class CodeGenMatlab(CodeGen):
             content += self.get_str_of_list_with_prefix([dim_content], '    ')
         type_checks += self.get_dim_check_str()
         type_checks += self.get_arith_dim_check_str()
+        type_checks += self.get_set_checking_str()
         if len(type_checks) > 0:
             type_checks = self.get_str_of_list_with_prefix(type_checks, '    ')
             content += type_checks + '\n'
+        extra_expr = ''
+        # exp_str
+        if len(node.extra_list) > 0:
+            extra_list = []
+            for et in node.extra_list:
+                extra_info = self.visit(et, **kwargs)
+                extra_list += [self.get_str_of_list_with_prefix([extra_info.content], '    ')]
+            extra_expr += '\n'.join(extra_list)
+        content += extra_expr
         name_list = []
         for cur_index in range(len(node.expr)):
-            cur_ret_name = self.generate_var_name('ret')
-            name_list.append(cur_ret_name)
+            ret_n_list = []
+            if node.expr[cur_index].la_type.is_tuple():
+                for i in range(node.expr[cur_index].la_type.size):
+                    ret_n_list.append(self.generate_var_name('ret'))
+                name_list += ret_n_list
+            else:
+                cur_ret_name = self.generate_var_name('ret')
+                ret_n_list.append(cur_ret_name)
+                name_list.append(cur_ret_name)
             expr_info = self.visit(node.expr[cur_index], **kwargs)
             if len(expr_info.pre_list) > 0:
                 content += self.get_str_of_list_with_prefix(expr_info.pre_list, "    ")
             if not node.expr[0].is_node(IRNodeType.MultiConds):
-                content += '        {} = {};\n'.format(cur_ret_name, expr_info.content)
+                if node.expr[cur_index].la_type.is_tuple():
+                    tuple_name = self.generate_var_name('tuple')
+                    content += '        {} = {};\n'.format(tuple_name, expr_info.content)
+                    for i in range(node.expr[cur_index].la_type.size):
+                        content += '        {} = {}({});\n'.format(ret_n_list[i], tuple_name, i+1)
+                else:
+                    content += '        {} = {};\n'.format(','.join(ret_n_list), expr_info.content)
         content += '    end\n\n'
-        self.local_func_def += "    function [{}] = {}({})\n".format(', '.join(name_list), name_info.content, ", ".join(param_list)) + content
+        self.local_func_def += "    function [{}] = {}({})\n".format(', '.join(name_list), node.identity_name, ", ".join(param_list)) + content
         self.local_func_parsing = False
+        self.pop_scope()
         return CodeNodeInfo()
 
     def visit_norm(self, node, **kwargs):
@@ -791,6 +1054,8 @@ class CodeGenMatlab(CodeGen):
                 content = "norm({}, 'fro')".format(value)
             elif node.norm_type == NormType.NormNuclear:
                 content = "norm(svd({}),1)".format(value)
+        elif type_info.la_type.is_set():
+            content = "size({}, 1)".format(value)
         return CodeNodeInfo(content, pre_list)
 
     def visit_transpose(self, node, **kwargs):
@@ -811,6 +1076,35 @@ class CodeGenMatlab(CodeGen):
         f_info = self.visit(node.value, **kwargs)
         f_info.content = "sqrt({})".format(f_info.content)
         return f_info
+
+    def visit_element_convert(self, node, **kwargs):
+        pre_list = []
+        if node.to_type == EleConvertType.EleToSimplicialSet or node.to_type == EleConvertType.EleToTuple or node.to_type == EleConvertType.EleToSequence:
+            # tuple
+            params = []
+            for param in node.params:
+                param_info = self.visit(param, **kwargs)
+                params.append(param_info.content)
+                pre_list += param_info.pre_list
+            if node.to_type == EleConvertType.EleToSimplicialSet or node.to_type == EleConvertType.EleToTuple:
+                if node.to_type == EleConvertType.EleToSimplicialSet and len(node.params) == 3:
+                    # add extra empty tet set
+                    params.append("[]")
+                content = "[{}]".format(",".join(params))
+            elif node.to_type == EleConvertType.EleToSequence:
+                seq_n = self.generate_var_name("seq")
+                if node.params[0].la_type.is_sequence():
+                    # append new
+                    pre_list.append("    {} = {}\n".format(seq_n, params[0]))
+                    pre_list += ["    {}.add({})".format(seq_n, p) for p in params[1:]]
+                else:
+                    pre_list.append("    {} = [{}]\n".format(seq_n, ",".join(params)))
+                content = seq_n
+        else:
+            param_info = self.visit(node.params[0], **kwargs)
+            pre_list += param_info.pre_list
+            content = param_info.content
+        return CodeNodeInfo(content, pre_list)
 
     def visit_power(self, node, **kwargs):
         base_info = self.visit(node.base, **kwargs)
@@ -836,16 +1130,18 @@ class CodeGenMatlab(CodeGen):
         # parenthesis are important! we're replacing a "power" (higher
         # precedence than multiplication) with a "division" (equal precedence
         # with multiplication)
-        left_info.content = "({}\{})".format(left_info.content, right_info.content)
+        left_info.content = "(({})\\({}))".format(left_info.content, right_info.content)
         return left_info
 
     def visit_multi_conditionals(self, node, **kwargs):
         assign_node = node.get_ancestor(IRNodeType.Assignment)
         if assign_node is not None:
-            name = self.visit(assign_node.left, **kwargs).content
+            name = self.visit(assign_node.left[0], **kwargs).content
+            func_ret = False
         else:
             func_node = node.get_ancestor(IRNodeType.LocalFunc)
             name = self.visit(func_node.name, **kwargs).content
+            func_ret = True
         type_info = node
         cur_m_id = ''
         pre_list = []
@@ -854,7 +1150,10 @@ class CodeGenMatlab(CodeGen):
         if node.other:
             other_info = self.visit(node.other, **kwargs)
             pre_list.append('    else\n')
-            pre_list.append('        {} = {};\n'.format('ret', other_info.content))
+            if func_ret:
+                pre_list.append('        {} = {};\n'.format('ret', other_info.content))
+            else:
+                pre_list.append('        {} = {};\n'.format(name, other_info.content))
         pre_list.append('    end\n')
         return CodeNodeInfo(cur_m_id, pre_list)
 
@@ -877,13 +1176,10 @@ class CodeGenMatlab(CodeGen):
         elif op_type == '+=':
             # left_ids = self.get_id_and_subs(lhs)
             # left_subs = left_ids[1]
-            pre_list.append(
-                "    {} = scipy.sparse.coo_matrix(({}+{}.data.tolist(), np.hstack((np.asarray({}).T, np.asarray(({}.row, {}.col))))), shape=({}, {}))\n".format(cur_m_id, value_var, cur_m_id,
-                                                                                                    index_var, cur_m_id, cur_m_id,
-                                                                                                    self.get_sym_type(
-                                                                                                        cur_m_id).rows,
-                                                                                                    self.get_sym_type(
-                                                                                                        cur_m_id).cols))
+            # accumulate onto the matrix defined before (this was NumPy code)
+            lhs_id = node.get_ancestor(IRNodeType.Assignment).left[0].get_main_id()
+            pre_list.append("    {} = {} + sparse({}(1,:),{}(2,:),{},{},{});\n".format(cur_m_id, lhs_id, index_var, index_var, value_var,
+                                                          self.get_sym_type(cur_m_id).rows, self.get_sym_type(cur_m_id).cols))
 
         return CodeNodeInfo(cur_m_id, pre_list)
 
@@ -988,6 +1284,53 @@ class CodeGenMatlab(CodeGen):
         content = '[{}]'.format("; ".join(ret))
         return CodeNodeInfo(content, pre_list=pre_list)
 
+    def visit_set(self, node, **kwargs):
+        self.push_scope(node.scope_name)
+        cur_m_id = node.symbol
+        ret = []
+        pre_list = []
+        if node.enum_list and len(node.enum_list) > 0:
+            pre_list.append('    {} = [];\n'.format(cur_m_id))
+            #
+            range_info = self.visit(node.range, **kwargs)
+            range_name = self.generate_var_name('range')
+            pre_list.append('    {} = {};\n'.format(range_name, range_info.content))
+            index_name = self.generate_var_name('index')
+            pre_list.append('    for {} = 1:length({})\n'.format(index_name, range_name))
+            extra_content = ''
+            for i in range(len(node.enum_list)):
+                pre_list.append(
+                    '        {} = {}({});\n'.format(node.enum_list[i], range_name, index_name))
+            exp_pre_list = []
+            exp_info = self.visit(node.items[0], **kwargs)
+            if exp_info.pre_list:  # catch pre_list
+                list_content = "".join(exp_info.pre_list)
+                # content += exp_info.pre_list
+                list_content = list_content.split('\n')
+                for index in range(len(list_content)):
+                    if index != len(list_content) - 1:
+                        exp_pre_list.append(list_content[index] + '\n')
+            #
+            pre_list += exp_pre_list
+            if node.cond:
+                cond_info = self.visit(node.cond, **kwargs)
+                cond_content = "        if " + cond_info.content + "\n"
+                pre_list += cond_content
+                pre_list.append("            {} = [{}; {}];\n".format(cur_m_id, cur_m_id, exp_info.content))
+                pre_list.append("        end\n")
+            else:
+                pre_list.append("        {} = [{}; {}];\n".format(cur_m_id, cur_m_id, exp_info.content))
+            pre_list.append("    end\n")
+            content = cur_m_id
+        else:
+            for item in node.items:
+                item_info = self.visit(item, **kwargs)
+                ret.append(item_info.content)
+                pre_list += item_info.pre_list
+            content = '[{}]'.format(", ".join(ret))
+        self.pop_scope()
+        return CodeNodeInfo(content, pre_list=pre_list)
+
     def visit_to_matrix(self, node, **kwargs):
         node_info = self.visit(node.item, **kwargs)
         node_info.content = "reshape({}, [{}, 1])".format(node_info.content, node.item.la_type.rows)
@@ -1001,6 +1344,9 @@ class CodeGenMatlab(CodeGen):
         kwargs["cur_id"] = cur_m_id
         ret_info = self.visit(node.value, **kwargs)
         ret = ret_info.content
+        if not type_info.la_type.block and 'I' not in self.symtable:
+            # an identity in a matrix of scalars is 1×1 (the type walker rejects one that nothing sizes)
+            ret = [['1' if item == 'I' else item for item in row] for row in ret]
         if type_info.la_type.block:
             all_rows = []
             m_content = ""
@@ -1129,6 +1475,22 @@ class CodeGenMatlab(CodeGen):
         else:
             return CodeNodeInfo("{}({})".format(main_info.content, index_info.content))
 
+    def visit_set_index(self, node, **kwargs):
+        main_info = self.visit(node.main, **kwargs)
+        index_info = self.visit(node.row_index, **kwargs)
+        if node.row_index.la_type.index_type:
+            return CodeNodeInfo("{}({})".format(main_info.content, index_info.content))
+        else:
+            return CodeNodeInfo("{}({})".format(main_info.content, index_info.content))
+
+    def visit_tuple_index(self, node, **kwargs):
+        main_info = self.visit(node.main, **kwargs)
+        index_info = self.visit(node.row_index, **kwargs)
+        if node.row_index.la_type.index_type:
+            return CodeNodeInfo("{}({})".format(main_info.content, index_info.content))
+        else:
+            return CodeNodeInfo("{}({})".format(main_info.content, index_info.content))
+
     def visit_sequence_index(self, node, **kwargs):
         # Alec: cells in matlab are rarely used for numeric types that would
         # otherwise fit into an array. So below I'm going to use the types are
@@ -1218,6 +1580,24 @@ class CodeGenMatlab(CodeGen):
         left_info.pre_list += right_info.pre_list
         return left_info
 
+    def visit_union(self, node, **kwargs):
+        left_info = self.visit(node.left, **kwargs)
+        right_info = self.visit(node.right, **kwargs)
+        left_info.content = "union({}, {})".format(left_info.content, right_info.content)
+        return left_info
+
+    def visit_intersection(self, node, **kwargs):
+        left_info = self.visit(node.left, **kwargs)
+        right_info = self.visit(node.right, **kwargs)
+        left_info.content = "intersect({}, {})".format(left_info.content, right_info.content)
+        return left_info
+
+    def visit_difference(self, node, **kwargs):
+        left_info = self.visit(node.left, **kwargs)
+        right_info = self.visit(node.right, **kwargs)
+        left_info.content = "setdiff({}, {})".format(left_info.content, right_info.content)
+        return left_info
+
     def visit_cast(self, node, **kwargs):
         value_info = self.visit(node.value, **kwargs)
         if node.la_type.is_scalar():
@@ -1226,7 +1606,32 @@ class CodeGenMatlab(CodeGen):
             value_info.content = "{}".format(value_info.content)
         return value_info
 
+    def visit_equation(self, node, **kwargs):
+        return CodeNodeInfo("")
+
+    def visit_destructuring(self, node, **kwargs):
+        right_info = self.visit(node.right[0], **kwargs)
+        rhs = self.generate_var_name("rhs")
+        lhs_list = []
+        for cur_index in range(len(node.left)):
+            id0_info = self.visit(node.left[cur_index], **kwargs)
+            lhs_list.append(id0_info.content)
+            # expr = ''
+            # if node.cur_type == DestructuringType.DestructuringSet:
+            #     expr = '{}({})'.format(rhs, cur_index+1)
+            # elif node.cur_type == DestructuringType.DestructuringSequence:
+            #     expr = '{}({})'.format(rhs, cur_index+1)
+            # elif node.cur_type == DestructuringType.DestructuringVector:
+            #     expr = '{}({})'.format(rhs, cur_index+1)
+            # elif node.cur_type == DestructuringType.DestructuringTuple or node.cur_type == DestructuringType.DestructuringList:
+            #     expr = '{}({})'.format(rhs, cur_index+1)
+            # content += "    {} = {};\n".format(id0_info.content, expr)
+        content = "    [{}] = {};\n".format(', '.join(lhs_list), right_info.content)
+        return CodeNodeInfo(content, right_info.pre_list)
+
     def visit_assignment(self, node, **kwargs):
+        if node.cur_type == AssignType.AssignTypeSolver:
+            return CodeNodeInfo("")
         type_info = node
         # visit matrix first
         placeholder = "{}_{}\n".format(self.comment_placeholder, node.parse_info.line)
@@ -1246,6 +1651,23 @@ class CodeGenMatlab(CodeGen):
                 lhs_content = "[{}]".format(lhs_content)
             content += "    {} = {};\n".format(lhs_content, right_info.content)
         else:
+            if len(node.left) > 1 and len(node.right) == 1:
+                # only accept direct assignment, without subscript
+                rhs_node = node.right[0]
+                tuple_name = self.generate_var_name("tuple")
+                right_info = self.visit(rhs_node, **kwargs)
+                if right_info.pre_list:
+                    content += self.get_str_of_list_with_prefix(right_info.pre_list, "    ")
+                # content += "    {} = {};\n".format(tuple_name, right_info.content)
+                var_list = []
+                for cur_index in range(len(node.left)):
+                    left_info = self.visit(node.left[cur_index], **kwargs)
+                    var_list.append(left_info.content)
+                    # content += "    {} = {}({});\n".format(left_info.content, tuple_name, cur_index+1)
+                    self.declared_symbols.add(node.left[cur_index].get_main_id())
+                content += "    [{}] = {};\n".format(','.join(var_list), right_info.content)
+                la_remove_key(LHS, **kwargs)
+                return CodeNodeInfo(content)
             for cur_index in range(len(node.left)):
                 left_info = self.visit(node.left[cur_index], **kwargs)
                 left_id = left_info.content
@@ -1257,7 +1679,11 @@ class CodeGenMatlab(CodeGen):
                 # if right_info.pre_list:
                 #     content += "".join(right_info.pre_list)
                 # y_i = stat
-                if node.left[cur_index].contain_subscript():
+                if node.left[cur_index].contain_subscript() and node.change_ele_only:
+                    if right_info.pre_list:
+                        content = "".join(right_info.pre_list) + content
+                    content += "    {} = {}\n".format(left_info.content, right_info.content)
+                elif node.left[cur_index].contain_subscript():
                     left_ids = node.left[cur_index].get_id_and_subs()
                     left_subs = left_ids[1]
                     if len(left_subs) == 2: # matrix only
@@ -1266,24 +1692,32 @@ class CodeGenMatlab(CodeGen):
                         if self.get_sym_type(sequence).is_matrix() and self.get_sym_type(sequence).sparse:
                             if left_subs[0] == left_subs[1]:  # L_ii
                                 content = ""
-                                if self.get_sym_type(sequence).diagonal:
-                                    # add definition
-                                    content += "    {} = zeros(2,0);\n".format(self.get_sym_type(sequence).index_var)
-                                    content += "    {} = zeros(1,0);\n".format(self.get_sym_type(sequence).value_var)
-                                content += "    for {} = 1:{}\n".format(left_subs[0], self.get_sym_type(sequence).rows)
+                                la_type = self.get_sym_type(sequence)
+                                # on a matrix defined before, L_ii = e replaces the diagonal and L_ii += e adds to
+                                # it, so the new diagonal is collected apart (sparse() sums duplicate entries)
+                                defined_before = not la_type.diagonal
+                                if defined_before:
+                                    index_var = self.generate_var_name("{}diag".format(sequence))
+                                    value_var = self.generate_var_name("{}diagvals".format(sequence))
+                                else:
+                                    index_var, value_var = la_type.index_var, la_type.value_var
+                                content += "    {} = zeros(2,0);\n".format(index_var)
+                                content += "    {} = zeros(1,0);\n".format(value_var)
+                                content += "    for {} = 1:{}\n".format(left_subs[0], la_type.rows)
                                 if right_info.pre_list:
                                     content += self.get_str_of_list_with_prefix(right_info.pre_list, "    ")
                                 # https://www.mathworks.com/matlabcentral/answers/392985-why-does-is-take-o-n-2-to-append-elements-in-matlab-when-it-takes-o-n-amortized-time-in-theory#comment_1520858
-                                content += "        {}(1:2,end+1) = [{};{}];\n".format(self.get_sym_type(sequence).index_var, left_subs[0], left_subs[0])
-                                content += "        {}(end+1) = {};\n".format(self.get_sym_type(sequence).value_var, right_info.content)
+                                content += "        {}(1:2,end+1) = [{};{}];\n".format(index_var, left_subs[0], left_subs[0])
+                                content += "        {}(end+1) = {};\n".format(value_var, right_info.content)
                                 content += "    end\n"
-                                content += "    {} = sparse({}(1,:),{}(2,:),{},{},{});\n".format(
-                                    sequence,
-                                    self.get_sym_type(sequence).index_var,
-                                    self.get_sym_type(sequence).index_var,
-                                    self.get_sym_type(sequence).value_var,
-                                    self.get_sym_type( sequence).rows,
-                                    self.get_sym_type( sequence).cols)
+                                new = "sparse({}(1,:),{}(2,:),{},{},{})".format(index_var, index_var, value_var, la_type.rows, la_type.cols)
+                                if not defined_before:
+                                    content += "    {} = {};\n".format(sequence, new)
+                                elif node.op == '+=':
+                                    content += "    {} = {} + {};\n".format(sequence, sequence, new)
+                                else:
+                                    content += "    {} = {} - spdiags(diag({}), 0, {}, {}) + {};\n".format(
+                                        sequence, sequence, sequence, la_type.rows, la_type.cols, new)
                             else:  # L_ij
                                 if right_info.pre_list:
                                     content += "".join(right_info.pre_list)
@@ -1303,21 +1737,39 @@ class CodeGenMatlab(CodeGen):
                                 if sub_strs in right_var:
                                     var_ids = self.get_id_and_subs(right_var)
                                     right_info.content = right_info.content.replace(right_var, "{}({}, {})".format(var_ids[0], var_ids[1][0], var_ids[1][1]))
-                            right_exp += "    {}({}, {}) = {}".format(self.get_main_id(left_id), left_subs[0], left_subs[1], right_info.content)
+                            if left_subs[0] == '*':
+                                right_exp += "    {}(:, {}) = {}".format(self.get_main_id(left_id), left_subs[1], right_info.content)
+                            elif left_subs[1] == '*':
+                                right_exp += "    {}({}, :) = {}".format(self.get_main_id(left_id), left_subs[0], right_info.content)
+                            else:
+                                right_exp += "    {}({}, {}) = {}".format(self.get_main_id(left_id), left_subs[0], left_subs[1], right_info.content)
                             if self.get_sym_type(sequence).is_matrix():
                                 if node.op == '=':
                                     # declare
                                     content += "    {} = zeros({}, {});\n".format(sequence,
                                                                                       self.get_sym_type(sequence).rows,
                                                                                       self.get_sym_type(sequence).cols)
-                            content += "    for {} = 1:{}\n".format(left_subs[0], self.get_sym_type(sequence).rows)
-                            content += "        for {} = 1:{}\n".format(left_subs[1], self.get_sym_type(sequence).cols)
-                            if right_info.pre_list:
-                                content += self.get_str_of_list_with_prefix(right_info.pre_list, "        ")
-                            content += "        " + right_exp + ';\n'
-                            content += "        end\n"
-                            content += "    end\n"
-                            # content += '\n'
+                            if left_subs[0] == '*':
+                                content += "    for {} = 1:{}\n".format(left_subs[1], self.get_sym_type(sequence).cols)
+                                if right_info.pre_list:
+                                    content += self.get_str_of_list_with_prefix(right_info.pre_list, "    ")
+                                content += "    " + right_exp + ';\n'
+                                content += "    end\n"
+                            elif left_subs[1] == '*':
+                                content += "    for {} = 1:{}\n".format(left_subs[0], self.get_sym_type(sequence).rows)
+                                if right_info.pre_list:
+                                    content += self.get_str_of_list_with_prefix(right_info.pre_list, "    ")
+                                content += "    " + right_exp + ';\n'
+                                content += "    end\n"
+                            else:
+                                content += "    for {} = 1:{}\n".format(left_subs[0], self.get_sym_type(sequence).rows)
+                                content += "        for {} = 1:{}\n".format(left_subs[1], self.get_sym_type(sequence).cols)
+                                if right_info.pre_list:
+                                    content += self.get_str_of_list_with_prefix(right_info.pre_list, "        ")
+                                content += "        " + right_exp + ';\n'
+                                content += "        end\n"
+                                content += "    end\n"
+                                # content += '\n'
                     elif len(left_subs) == 1: # sequence only
                         sequence = left_ids[0]  # y left_subs[0]
                         # replace sequence
@@ -1361,7 +1813,8 @@ class CodeGenMatlab(CodeGen):
                         op = ' += '
                     if not node.right[cur_index].is_node(IRNodeType.MultiConds):
                         right_exp += '    ' + self.get_main_id(left_id) + op + right_info.content
-                    content += right_exp + ';\n'
+                    if right_exp != '':
+                        content += right_exp + ';\n'
                 la_remove_key(LHS, **kwargs)
         return CodeNodeInfo(content)
 
@@ -1466,6 +1919,52 @@ class CodeGenMatlab(CodeGen):
 
     def visit_derivative(self, node, **kwargs):
         return CodeNodeInfo("")
+
+    def visit_divergence(self, node, **kwargs):
+        return CodeNodeInfo("")
+
+    def visit_gradient(self, node, **kwargs):
+        return CodeNodeInfo("")
+
+    def visit_laplace(self, node, **kwargs):
+        return CodeNodeInfo("")
+
+    def visit_size(self, node, **kwargs):
+        # #x, as in the NumPy and Eigen backends. A sequence is an array whose first dimension
+        # indexes its elements, and a set has one element per row. iheartla#142
+        param_info = self.visit(node.param, **kwargs)
+        x = param_info.content
+        la_type = node.param.la_type
+        if la_type.is_vector() or la_type.is_set() or (la_type.is_sequence() and la_type.element_type.is_scalar()):
+            content = 'size({}, 1)'.format(x)
+        else:
+            content = 'size({})'.format(x)
+        return CodeNodeInfo(content, pre_list=param_info.pre_list)
+
+    def visit_partial(self, node, **kwargs):
+        return CodeNodeInfo("")
+
+    def visit_first_order_ode(self, node, **kwargs):
+        self.visiting_diff_eq = True
+        target_name = self.generate_var_name("target")
+        content = "    function ret = {}({}, {})\n".format(target_name, node.param, node.func)
+        content += "        ret = {};\n".format(self.visit(node.expr, **kwargs).content)
+        content += "    end\n"
+        content += "    function ret = {}(d{})\n".format(node.func, node.param)
+        if len(node.init_list) > 0:
+            self.visiting_diff_init = True
+            lhs = []
+            rhs = []
+            for eq_node in node.init_list:
+                for l_index in range(len(eq_node.left)):
+                    lhs.append(self.visit(eq_node.left[l_index]).content)
+                    rhs.append(self.visit(eq_node.right[l_index]).content)
+            self.visiting_diff_init = False
+            content += "        [{}, {}] = ode23(@{}, [{}, d{}], [{}]);\n".format(node.param, node.func, target_name, lhs[0], node.param, rhs[0])
+            content += "        ret = {}(length({}));\n".format(node.func, node.func)
+            content += "    end\n"
+        self.visiting_diff_eq = False
+        return CodeNodeInfo(content)
 
     def visit_optimize(self, node, **kwargs):
         self.opt_key = node.key
@@ -1714,6 +2213,24 @@ class CodeGenMatlab(CodeGen):
             content = 'orth'
         elif node.func_type == MathFuncType.MathFuncInv:
             content = 'inv'
+        elif node.func_type == MathFuncType.MathFuncMin or node.func_type == MathFuncType.MathFuncMax:
+            if node.remain_params and len(node.remain_params) > 0:
+                f_name = 'max'
+                if node.func_type == MathFuncType.MathFuncMin:
+                    f_name = 'min'
+                # multi params
+                param_list = [param_info.content]
+                for remain in node.remain_params:
+                    remain_info = self.visit(remain, **kwargs)
+                    param_list.append(remain_info.content)
+                content = "{}({})".format(f_name, ', '.join(param_list))
+            else:
+                # one param
+                f_name = 'max'
+                if node.func_type == MathFuncType.MathFuncMin:
+                    f_name = 'min'
+                content = "{}({})".format(f_name, params_content)
+            return CodeNodeInfo(content, pre_list=pre_list)
         return CodeNodeInfo("{}({})".format(content, params_content), pre_list=pre_list)
 
     def visit_constant(self, node, **kwargs):
@@ -1722,6 +2239,8 @@ class CodeGenMatlab(CodeGen):
             content = 'pi'
         elif node.c_type == ConstantType.ConstantE:
             content = 'exp(1)'
+        elif node.c_type == ConstantType.ConstantInf:
+            content = 'inf'
         return CodeNodeInfo(content)
 
     ###################################################################

@@ -2,15 +2,324 @@ from .ir import *
 from .la_data import *
 from ..la_tools.la_logger import *
 from ..la_tools.la_helper import *
+from ..la_tools.la_package import *
 import unicodedata
 
 
-class IRVisitor(object):
+class IRBaseVisitor(object):
+    def __init__(self):
+        super().__init__()
+
+    def visit(self, node, **kwargs):
+        type_func = {
+            # base
+            IRNodeType.Id: "visit_id",
+            IRNodeType.Double: "visit_double",
+            IRNodeType.Fraction: "visit_fraction",
+            IRNodeType.Integer: "visit_integer",
+            IRNodeType.Factor: "visit_factor",
+            IRNodeType.Expression: "visit_expression",
+            IRNodeType.Subexpression: "visit_sub_expr",
+            IRNodeType.Constant: "visit_constant",
+            IRNodeType.Cast: "visit_cast",
+            # control
+            IRNodeType.Start: "visit_start",
+            IRNodeType.Block: "visit_block",
+            IRNodeType.Assignment: "visit_assignment",
+            IRNodeType.If: "visit_if",
+            IRNodeType.Function: "visit_function",
+            IRNodeType.LocalFunc: "visit_local_func",
+            IRNodeType.Equation: "visit_equation",
+            IRNodeType.Destructuring: "visit_destructuring",
+            # if condition
+            IRNodeType.Condition: "visit_condition",
+            IRNodeType.In: "visit_in",
+            IRNodeType.NotIn: "visit_not_in",
+            IRNodeType.BinComp: "visit_bin_comp",
+            # operators
+            IRNodeType.Add: "visit_add",
+            IRNodeType.Sub: "visit_sub",
+            IRNodeType.Mul: "visit_mul",
+            IRNodeType.Div: "visit_div",
+            IRNodeType.Union: "visit_union",
+            IRNodeType.Intersection: "visit_intersection",
+            IRNodeType.Difference: "visit_difference",
+            IRNodeType.AddSub: "visit_add_sub",
+            IRNodeType.Summation: "visit_summation",
+            IRNodeType.UnionSequence: "visit_union_sequence",
+            IRNodeType.Norm: "visit_norm",
+            IRNodeType.Transpose: "visit_transpose",
+            IRNodeType.PseudoInverse: "visit_pseudoinverse",
+            IRNodeType.Squareroot: "visit_squareroot",
+            IRNodeType.Power: "visit_power",
+            IRNodeType.Solver: "visit_solver",
+            IRNodeType.Derivative: "visit_derivative",
+            IRNodeType.MathFunc: "visit_math_func",
+            IRNodeType.GPFunction: "visit_gp_func",
+            IRNodeType.Optimize: "visit_optimize",
+            IRNodeType.Domain: "visit_domain",
+            IRNodeType.Integral: "visit_integral",
+            IRNodeType.InnerProduct: "visit_inner_product",
+            IRNodeType.FroProduct: "visit_fro_product",
+            IRNodeType.HadamardProduct: "visit_hadamard_product",
+            IRNodeType.CrossProduct: "visit_cross_product",
+            IRNodeType.KroneckerProduct: "visit_kronecker_product",
+            IRNodeType.DotProduct: "visit_dot_product",
+            #
+            IRNodeType.Divergence: "visit_divergence",
+            IRNodeType.Gradient: "visit_gradient",
+            IRNodeType.Laplace: "visit_laplace",
+            IRNodeType.Partial: "visit_partial",
+            IRNodeType.Size: "visit_size",
+            # matrix
+            IRNodeType.Matrix: "visit_matrix",
+            IRNodeType.MatrixRows: "visit_matrix_rows",
+            IRNodeType.MatrixRow: "visit_matrix_row",
+            IRNodeType.MatrixRowCommas: "visit_matrix_row_commas",
+            IRNodeType.ExpInMatrix: "visit_exp_in_matrix",
+            IRNodeType.MultiConds: "visit_multi_conditionals",
+            IRNodeType.SparseMatrix: "visit_sparse_matrix",
+            IRNodeType.SparseIfs: "visit_sparse_ifs",
+            IRNodeType.SparseIf: "visit_sparse_if",
+            IRNodeType.SparseOther: "visit_sparse_other",
+            IRNodeType.NumMatrix: "visit_num_matrix",
+            IRNodeType.Vector: "visit_vector",
+            IRNodeType.Set: "visit_set",
+            IRNodeType.ToMatrix: "visit_to_matrix",
+            IRNodeType.ToDouble: "visit_to_double",
+            IRNodeType.ElementConvert: "visit_element_convert",
+            #
+            IRNodeType.MatrixIndex: "visit_matrix_index",
+            IRNodeType.VectorIndex: "visit_vector_index",
+            IRNodeType.SequenceIndex: "visit_sequence_index",
+            IRNodeType.SeqDimIndex: "visit_seq_dim_index",
+            IRNodeType.TupleIndex: "visit_tuple_index",
+            IRNodeType.SetIndex: "visit_set_index",
+            # where block
+            IRNodeType.ParamsBlock: "visit_params_block",
+            IRNodeType.WhereConditions: "visit_where_conditions",
+            IRNodeType.WhereCondition: "visit_where_condition",
+            IRNodeType.MatrixType: "visit_matrix_type",
+            IRNodeType.VectorType: "visit_vector_type",
+            IRNodeType.SetType: "visit_set_type",
+            IRNodeType.ScalarType: "visit_scalar_type",
+            IRNodeType.FunctionType: "visit_function_type",
+            IRNodeType.MappingType: "visit_mapping_type",
+            IRNodeType.TupleType: "visit_tuple_type",
+            IRNodeType.NamedType: "visit_named_type",
+            # derivatives
+            IRNodeType.Import: "visit_import",
+            # differential equations
+            IRNodeType.OdeFirstOrder: "visit_first_order_ode",
+        }
+        func = getattr(self, type_func[node.node_type], None)
+        if func:
+            return func(node, **kwargs)
+        else:
+            print("invalid node type")
+
+    def visit_id(self, node, **kwargs):
+        return node.get_name()
+
+    def visit_add(self, node, **kwargs):
+        return self.visit(node.left, **kwargs) + '+' + self.visit(node.right, **kwargs)
+
+    def visit_sub(self, node, **kwargs):
+        return self.visit(node.left, **kwargs) + '-' + self.visit(node.right, **kwargs)
+
+    def visit_mul(self, node, **kwargs):
+        return self.visit(node.left, **kwargs) + ' ' + self.visit(node.right, **kwargs)
+
+    def visit_div(self, node, **kwargs):
+        return self.visit(node.left, **kwargs) + '/' + self.visit(node.right, **kwargs)
+
+    def visit_add_sub(self, node, **kwargs):
+        return self.visit(node.left, **kwargs) + " {} ".format(node.op) + self.visit(node.right, **kwargs)
+
+    def visit_sub_expr(self, node, **kwargs):
+        return '(' + self.visit(node.value, **kwargs) + ')'
+
+    def visit_cast(self, node, **kwargs):
+        pass
+
+    def visit_condition(self, node, **kwargs):
+        pass
+
+    def visit_in(self, node, **kwargs):
+        pass
+
+    def visit_not_in(self, node, **kwargs):
+        pass
+
+    def visit_expression(self, node, **kwargs):
+        value = self.visit(node.value, **kwargs)
+        if node.sign:
+            value = node.sign + value
+        return value
+
+    ####################################################
+    def visit_matrix(self, node, **kwargs):
+        pass
+
+    def visit_vector(self, node, **kwargs):
+        pass
+
+    def visit_to_matrix(self, node, **kwargs):
+        pass
+
+    def visit_to_double(self, node, **kwargs):
+        pass
+
+    def visit_element_convert(self, node, **kwargs):
+        pass
+
+    def visit_sparse_matrix(self, node, **kwargs):
+        pass
+
+    def visit_summation(self, node, **kwargs):
+        pass
+
+    def visit_union_sequence(self, node, **kwargs):
+        pass
+
+    def visit_determinant(self, node, **kwargs):
+        pass
+
+    def visit_transpose(self, node, **kwargs):
+        pass
+
+    def visit_squareroot(self, node, **kwargs):
+        pass
+
+    def visit_power(self, node, **kwargs):
+        pass
+
+    def visit_divergence(self, node, **kwargs):
+        pass
+
+    def visit_gradient(self, node, **kwargs):
+        pass
+
+    def visit_laplace(self, node, **kwargs):
+        pass
+
+    def visit_solver(self, node, **kwargs):
+        pass
+
+    def visit_sparse_if(self, node, **kwargs):
+        pass
+
+    def visit_sparse_ifs(self, node, **kwargs):
+        pass
+
+    def visit_function(self, node, **kwargs):
+        pass
+
+    def visit_local_func(self, node, **kwargs):
+        pass
+
+    def visit_sparse_other(self, node, **kwargs):
+        pass
+
+    def visit_matrix_rows(self, node, **kwargs):
+        pass
+
+    def visit_matrix_row(self, node, **kwargs):
+        pass
+
+    def visit_matrix_row_commas(self, node, **kwargs):
+        pass
+
+    def visit_exp_in_matrix(self, node, **kwargs):
+        pass
+
+    def visit_num_matrix(self, node, **kwargs):
+        pass
+
+    def visit_matrix_index(self, node, **kwargs):
+        pass
+
+    def visit_vector_index(self, node, **kwargs):
+        pass
+
+    def visit_sequence_index(self, node, **kwargs):
+        pass
+
+    def visit_seq_dim_index(self, node, **kwargs):
+        pass
+
+    def visit_derivative(self, node, **kwargs):
+        pass
+
+    def visit_partial(self, node, **kwargs):
+        pass
+
+    def visit_size(self, node, **kwargs):
+        pass
+
+    def visit_factor(self, node, **kwargs):
+        if node.id:
+            return self.visit(node.id, **kwargs)
+        elif node.num:
+            return self.visit(node.num, **kwargs)
+        elif node.sub:
+            return self.visit(node.sub, **kwargs)
+        elif node.m:
+            return self.visit(node.m, **kwargs)
+        elif node.v:
+            return self.visit(node.v, **kwargs)
+        elif node.s:
+            return self.visit(node.s, **kwargs)
+        elif node.nm:
+            return self.visit(node.nm, **kwargs)
+        elif node.op:
+            return self.visit(node.op, **kwargs)
+        elif node.c:
+            return self.visit(node.c, **kwargs)
+
+    def visit_double(self, node, **kwargs):
+        return str(node.value)
+
+    def visit_fraction(self, node, **kwargs):
+        return str(node.unicode)
+
+    def visit_integer(self, node, **kwargs):
+        return str(node.value)
+
+    ####################################################
+    def visit_start(self, node, **kwargs):
+        pass
+
+    def visit_block(self, node, **kwargs):
+        pass
+
+    def visit_assignment(self, node, **kwargs):
+        pass
+
+    def visit_equation(self, node, **kwargs):
+        pass
+
+    def visit_if(self, node, **kwargs):
+        pass
+
+    ####################################################
+    def visit_import(self, node, **kwargs):
+        pass
+
+    def visit_first_order_ode(self, node, **kwargs):
+        pass
+
+    ####################################################
+    def walk_object(self, o):
+        raise Exception('Unexpected type %s walked: %s', type(o).__name__, o)
+    ###################################################################
+
+
+class IRVisitor(IRBaseVisitor):
     def __init__(self, parse_type=None):
         super().__init__()
         self.pre_str = ''
         self.post_str = ''
-        self.tmp_symtable = {}
         self.def_dict = {}
         self.local_func_parsing = False
         self.local_func_name = ''  # function name when visiting expressions
@@ -27,10 +336,14 @@ class IRVisitor(object):
         self.ret_symbol = None
         self.unofficial_method = False  # matrix pow only(eigen)
         self.has_opt = False  # whether opt expr exists
+        self.need_mutator = False
+        self.has_derivative = False
         self.content = ''
         self.local_func_def = ''
         self.local_func_syms = []
         self.local_func_dict = {}
+        self.extra_symtable = {}
+        self.scope_list = ['global']
         self.visiting_opt = False  # optimization
         self.opt_key = ''
         self.opt_dict = {}
@@ -42,11 +355,16 @@ class IRVisitor(object):
         self.convert_matrix = False
         self.visiting_lhs = False
         self.visiting_func_name = False
-        self.enable_tmp_sym = False
+        self.visiting_diff_eq = False
+        self.visiting_diff_init = False
+        self.visiting_sum = False
         self.class_only = False
         self.lhs_list = []
+        self.lhs_on_der = [] # symbol defined with gradient or hessian
         self.module_list = []
         self.module_syms = {}
+        self.builtin_module_dict = {}
+        self.pattern = re.compile("[A-Za-z]+")
         self.la_content = ''
         self.new_id_prefix = ''  # _
         self.uni_num_dict = {'₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9',
@@ -87,11 +405,17 @@ class IRVisitor(object):
             '𝟘': 'bb_0', '𝟙': 'bb_1', '𝟚': 'bb_2', '𝟛': 'bb_3', '𝟜': 'bb_4', '𝟝': 'bb_5', '𝟞': 'bb_6', '𝟟': 'bb_7', '𝟠': 'bb_8', '𝟡': 'bb_9',
             '𝟢': 'ss_0', '𝟣': 'ss_1', '𝟤': 'ss_2', '𝟥': 'ss_3', '𝟦': 'ss_4', '𝟧': 'ss_5', '𝟨': 'ss_6', '𝟩': 'ss_7', '𝟪': 'ss_8', '𝟫': 'ss_9',
             '𝟬': 'ss_bf_0', '𝟭': 'ss_bf_1', '𝟮': 'ss_bf_2', '𝟯': 'ss_bf_3', '𝟰': 'ss_bf_4', '𝟱': 'ss_bf_5', '𝟲': 'ss_bf_6', '𝟳': 'ss_bf_7', '𝟴': 'ss_bf_8', '𝟵': 'ss_bf_9',
-            '𝟶': 'mono_0', '𝟷': 'mono_1', '𝟸': 'mono_2', '𝟹': 'mono_3', '𝟺': 'mono_4', '𝟻': 'mono_5', '𝟼': 'mono_6', '𝟽': 'mono_7', '𝟾': 'mono_8', '𝟿': 'mono_9',
+            '𝟶': 'mono_0', '𝟷': 'mono_1', '𝟸': 'mono_2', '𝟹': 'mono_3', '𝟺': 'mono_4', '𝟻': 'mono_5', '𝟼': 'mono_6', '𝟽': 'mono_7', '𝟾': 'mono_8', '𝟿': 'mono_9'
             }
+        self.special_symbol_dict = {'∂':'dee', '⁰':'0', '¹':'1', '²':'2', 'ᵀ':'T'}  # Python and MATLAB can use some Unicode symbols, the symbols from this dict must be converted by all backends
         self.declared_symbols = set()
         self.used_params = []
+        self.der_vars = [] # variables in derivatives
+        self.der_vars_mapping = {}  # mapping to new names
         self.opt_syms = []
+        self.mesh_dict = {}
+        self.duplicate_func_list = []    # overloaded func types incompatible in cpp
+        self.mesh_type_list = []    # different mesh types in current file
 
     def add_name_conventions(self, con_dict):
         for key, value in con_dict.items():
@@ -179,28 +503,38 @@ class IRVisitor(object):
         :param sym: symbol name
         :return: la type
         """
-        if self.local_func_parsing:
-            if self.local_func_name in self.func_data_dict:
-                if sym in self.func_data_dict[self.local_func_name].params_data.symtable:
-                    return self.func_data_dict[self.local_func_name].params_data.symtable[sym]
-        ty = None
-        if sym in self.main_param.symtable:
-            ty = self.main_param.symtable[sym]
-        elif self.enable_tmp_sym and sym in self.tmp_symtable:
-            ty = self.tmp_symtable[sym]
-        return ty
+        node_type = LaVarType(VarTypeEnum.INVALID)
+        resolved = False
+        for cur_index in range(len(self.scope_list)):
+            cur_scope = self.scope_list[len(self.scope_list) - 1 - cur_index]
+            if cur_scope == 'global':
+                cur_symtable = self.main_param.symtable
+            else:
+                cur_symtable = self.func_data_dict[cur_scope].params_data.symtable
+            if sym in cur_symtable:
+                node_type = cur_symtable[sym]
+                resolved = True
+                break
+        if not resolved:
+            if sym in self.extra_symtable:
+                node_type = self.extra_symtable[sym]
+        return node_type
 
     def get_cur_param_data(self, func_name=''):
         # either main where/given block or local function block
         # if func_name != '':
         #     if func_name in self.func_data_dict:
         #         return self.func_data_dict[func_name].params_data
-        if self.local_func_parsing:
-            if self.local_func_name in self.func_data_dict:
-                return self.func_data_dict[self.local_func_name].params_data
+        # if self.local_func_parsing:
+        #     if self.local_func_name in self.func_data_dict:
+        #         return self.func_data_dict[self.local_func_name].params_data
+        # return self.main_param
+        cur_scope = self.scope_list[-1]
+        if cur_scope != 'global':
+            return self.func_data_dict[cur_scope].params_data
         return self.main_param
 
-    def generate_var_name(self, base):
+    def generate_var_name(self, base='sym'):
         index = -1
         if base in self.name_cnt_dict:
             index = self.name_cnt_dict[base]
@@ -218,8 +552,16 @@ class IRVisitor(object):
         self.name_cnt_dict[base] = index - 1
         return ret
 
+    def push_scope(self, scope):
+        self.scope_list.append(scope)
+
+    def pop_scope(self):
+        # be careful on the position
+        self.scope_list.pop()
+
     def print_symbols(self):
-        self.logger.info("symtable:")
+        la_debug("CodeGen ==================================================================================================================")
+        self.logger.info("symtable")
         def get_type_desc(v):
             extra = ''
             if v.var_type == VarTypeEnum.MATRIX:
@@ -251,7 +593,11 @@ class IRVisitor(object):
             if isinstance(param_data, LocalFuncData):
                 self.logger.info("local function name:" + str(param_data.name))
                 param_data = param_data.params_data
-            self.logger.info("symtable: {}".format(param_data.symtable, hex(id(param_data.symtable))))
+            else:
+                self.logger.info("Main param:")
+            self.logger.info("symtable:")
+            for k, v in param_data.symtable.items():
+                self.logger.info("{} : {}".format(k, v.get_signature()))
             self.logger.info("parameters: {}".format(param_data.parameters, hex(id(param_data.parameters))))
             self.logger.info("subscripts: {}".format(param_data.subscripts, hex(id(param_data.subscripts))))
             self.logger.info("dim_dict: {}".format(param_data.dim_dict, hex(id(param_data.dim_dict))))
@@ -260,13 +606,19 @@ class IRVisitor(object):
             self.logger.info("same_dim_list: {}".format(param_data.same_dim_list, hex(id(param_data.same_dim_list))))
             self.logger.info("sub_name_dict: {}\n".format(param_data.sub_name_dict, hex(id(param_data.sub_name_dict))))
         self.logger.info("used params:{}".format(self.used_params))
+        self.logger.info("der vars:{}".format(self.der_vars))
         self.logger.info("optimized variables:{}".format(self.opt_syms))
+        self.logger.info("der_defined_lhs_list:{}".format(self.der_defined_lhs_list))
+        self.logger.info("lhs_list:{}".format(self.lhs_list))
+        self.logger.info("lhs_on_der:{}".format(self.lhs_on_der))
 
     def init_type(self, type_walker, func_name):
-        # self.symtable = type_walker.symtable
-        # self.parameters = type_walker.parameters
+        # code generators are reused across compiles; one that raised mid-visit
+        # leaves scopes pushed, which broke every later compile (KeyError)
+        self.scope_list = ['global']
         self.main_param = type_walker.main_param
-        self.tmp_symtable = type_walker.tmp_symtable
+        # self.symtable = self.main_param.symtable
+        # self.parameters = self.main_param.parameters
         for key in self.symtable.keys():
             self.def_dict[key] = False
         self.func_data_dict = type_walker.func_data_dict  # local function name -> LocalFuncData
@@ -274,28 +626,45 @@ class IRVisitor(object):
         self.ret_symbol = type_walker.ret_symbol
         self.unofficial_method = type_walker.unofficial_method
         self.has_opt = type_walker.has_opt
+        self.has_derivative = type_walker.has_derivative
+        self.need_mutator = type_walker.need_mutator
         self.lhs_list = type_walker.lhs_list
         self.la_content = type_walker.la_content
         self.local_func_syms = type_walker.local_func_syms
         self.local_func_dict = type_walker.local_func_dict
+        self.extra_symtable = type_walker.extra_symtable
         self.opt_dict = type_walker.opt_dict
         self.used_params = type_walker.used_params
+        self.der_vars = type_walker.der_vars
+        self.der_defined_lhs_list = type_walker.der_defined_lhs_list
+        self.lhs_on_der = type_walker.lhs_on_der            # symbol defined with gradient or hessian
+        self.der_vars_mapping.clear()
+        for param in self.der_vars:
+            if self.get_sym_type(param).is_scalar():
+                self.der_vars_mapping[param] = param    
+            else:
+                self.der_vars_mapping[param] = self.generate_var_name("new_{}".format(param))    # new variable with var type
+        self.builtin_module_dict = type_walker.builtin_module_dict
         self.opt_syms = type_walker.opt_syms
+        self.mesh_dict = type_walker.mesh_dict
+        self.class_only = type_walker.class_only
+        self.mesh_type_list = type_walker.mesh_type_list
         if func_name is not None:
             self.func_name = func_name.replace(' ','')
         else:
-            self.func_name = 'iheartla'
+            self.func_name = CLASS_NAME
         # self.print_symbols()
         self.declared_symbols.clear()
         self.local_func_def = ''
         self.comment_dict.clear()
+        self.duplicate_func_list.clear()
 
     def visit_code(self, node, **kwargs):
         self.content = self.pre_str + self.visit(node) + self.post_str
 
     def visit(self, node, **kwargs):
         type_func = {
-            # basetype_func
+            # base
             IRNodeType.Id: "visit_id",
             IRNodeType.Double: "visit_double",
             IRNodeType.Fraction: "visit_fraction",
@@ -459,135 +828,8 @@ class IRVisitor(object):
 
     def visit_to_matrix(self, node, **kwargs):
         return self.visit(node.item, **kwargs)
-
-    def visit_sparse_matrix(self, node, **kwargs):
-        pass
-
-    def visit_summation(self, node, **kwargs):
-        pass
-
-    def visit_determinant(self, node, **kwargs):
-        pass
-
-    def visit_transpose(self, node, **kwargs):
-        pass
-
-    def visit_pseudoinverse(self, node, **kwargs):
-        pass
-
-    def visit_squareroot(self, node, **kwargs):
-        pass
-
-    def visit_power(self, node, **kwargs):
-        pass
-
-    def visit_solver(self, node, **kwargs):
-        pass
-
-    def visit_sparse_if(self, node, **kwargs):
-        pass
-
-    def visit_sparse_ifs(self, node, **kwargs):
-        pass
-
-    def visit_function(self, node, **kwargs):
-        name_info = self.visit(node.name, **kwargs)
-        pre_list = []
-        params = []
-        if node.params:
-            for param in node.params:
-                param_info = self.visit(param, **kwargs)
-                params.append(param_info.content)
-                pre_list += param_info.pre_list
-        content = "{}({})".format(name_info.content, ', '.join(params))
-        return CodeNodeInfo(content, pre_list)
-
-    def visit_local_func(self, node, **kwargs):
-        pass
-
-    def visit_sparse_other(self, node, **kwargs):
-        pass
-
-    def visit_matrix_rows(self, node, **kwargs):
-        ret = []
-        pre_list = []
-        if node.rs:
-            rs_info = self.visit(node.rs, **kwargs)
-            ret = ret + rs_info.content
-            pre_list += rs_info.pre_list
-        if node.r:
-            r_info = self.visit(node.r, **kwargs)
-            ret.append(r_info.content)
-            pre_list += r_info.pre_list
-        return CodeNodeInfo(ret, pre_list)
-
-    def visit_matrix_row(self, node, **kwargs):
-        ret = []
-        pre_list = []
-        if node.rc:
-            rc_info = self.visit(node.rc, **kwargs)
-            ret += rc_info.content
-            pre_list += rc_info.pre_list
-        if node.exp:
-            exp_info = self.visit(node.exp, **kwargs)
-            ret.append(exp_info.content)
-            pre_list += exp_info.pre_list
-        return CodeNodeInfo(ret, pre_list)
-
-    def visit_matrix_row_commas(self, node, **kwargs):
-        ret = []
-        pre_list = []
-        if node.value:
-            value_info = self.visit(node.value, **kwargs)
-            ret += value_info.content
-            pre_list += value_info.pre_list
-        if node.exp:
-            exp_info = self.visit(node.exp, **kwargs)
-            ret.append(exp_info.content)
-            pre_list += exp_info.pre_list
-        return CodeNodeInfo(ret, pre_list)
-
-    def visit_exp_in_matrix(self, node, **kwargs):
-        exp_info = self.visit(node.value, **kwargs)
-        if node.sign:
-            exp_info.content = '-' + exp_info.content
-        return exp_info
-
-    def visit_num_matrix(self, node, **kwargs):
-        pass
-
-    def visit_matrix_index(self, node, **kwargs):
-        pass
-
-    def visit_vector_index(self, node, **kwargs):
-        pass
-
-    def visit_sequence_index(self, node, **kwargs):
-        pass
-
-    def visit_seq_dim_index(self, node, **kwargs):
-        pass
-
-    def visit_derivative(self, node, **kwargs):
-        pass
-
-    def visit_factor(self, node, **kwargs):
-        if node.id:
-            return self.visit(node.id, **kwargs)
-        elif node.num:
-            return self.visit(node.num, **kwargs)
-        elif node.sub:
-            return self.visit(node.sub, **kwargs)
-        elif node.m:
-            return self.visit(node.m, **kwargs)
-        elif node.v:
-            return self.visit(node.v, **kwargs)
-        elif node.nm:
-            return self.visit(node.nm, **kwargs)
-        elif node.op:
-            return self.visit(node.op, **kwargs)
-        elif node.c:
-            return self.visit(node.c, **kwargs)
+    def visit_to_double(self, node, **kwargs):
+        return self.visit(node.item, **kwargs)
 
     def visit_double(self, node, **kwargs):
         content = str(node.value)
@@ -597,7 +839,10 @@ class IRVisitor(object):
         return CodeNodeInfo("({}/{})".format(node.numerator, node.denominator))
 
     def visit_integer(self, node, **kwargs):
-        content = str(node.value)
+        if node.value < 0:
+            content = "({})".format(node.value)
+        else:
+            content = str(node.value)
         return CodeNodeInfo(content)
 
     ####################################################
@@ -637,6 +882,8 @@ class IRVisitor(object):
     def walk_object(self, o):
         raise Exception('Unexpected type %s walked: %s', type(o).__name__, o)
     ###################################################################
+    def is_main_scope(self):
+        return self.scope_list[-1] == 'global'
 
     def is_keyword(self, name):
         return is_keyword(name, parser_type=self.parse_type)
@@ -666,7 +913,7 @@ class IRVisitor(object):
     def get_dim_check_str(self):
         check_list = []
         for cur_set in self.get_cur_param_data().same_dim_list:
-            cur_list = list(cur_set)
+            cur_list = sorted(cur_set, key=str)  # a set: sort, or the order depends on the hash seed
             for cur_index in range(1, len(cur_list)):
                 check_list.append("{} == {}".format(cur_list[0], cur_list[cur_index]))
         return check_list
@@ -688,15 +935,20 @@ class IRVisitor(object):
         return name
 
     def convert_unicode(self, name):
-        if '`' not in name and self.parse_type != ParserTypeEnum.MATLAB:
+        if not self.has_special_symbol(name) and '`' not in name and self.parse_type != ParserTypeEnum.MATLAB:
             return name
         remove_list = ['`$', '$`', '`', '(', ')', '{', '}', '\\', '-']
         for rm in remove_list:
             name = name.replace(rm, '')
         new_list = []
         pre_unicode = False
+        if name[:1].isnumeric():
+            name = "num{}".format(name)
         for e in name:
-            if self.parse_type == ParserTypeEnum.NUMPY or self.parse_type == ParserTypeEnum.MATLAB:
+            if e in self.special_symbol_dict:
+                new_list.append(self.special_symbol_dict[e])
+                continue
+            if self.parse_type == ParserTypeEnum.NUMPY or self.parse_type == ParserTypeEnum.MATLAB or self.parse_type == ParserTypeEnum.EIGEN:
                 # make sure identifier is valid in numpy
                 if e.isnumeric() and e in self.uni_num_dict:
                     e = self.uni_num_dict[e]
@@ -726,13 +978,22 @@ class IRVisitor(object):
 
     def fill_comment(self, content):
         for k, v in self.comment_dict.items():
-            content = content.replace(k, v)
+            # the whole placeholder (iheartlacomment_1 mustn't match iheartlacomment_10), leaving its newline
+            comment_re = re.compile(r'(?P<prefix>[ \t]*)' + re.escape(k.rstrip('\n')) + r'(?=\n)')
+            # (substitute the matches only: a plain replace would also hit iheartlacomment_10)
+            content = comment_re.sub(lambda m: self.get_str_of_list_with_prefix([v], m.group('prefix'))[:-1] if m.group('prefix') else v,
+                                     content)
         return content
 
+    def has_special_symbol(self, target):
+        for k in list(self.special_symbol_dict.keys()):
+            if k in target:
+                return True
+        return False
     def trim_content(self, content):
         # convert special string in identifiers
         res = content
-        ids_list = list(self.symtable.keys()) + list(self.tmp_symtable.keys())
+        ids_list = list(self.symtable.keys())
         for ids in self.get_cur_param_data().ids_dict.keys():
             all_ids = self.get_id_and_subs(ids)
             # these can contain asterisks from vector/matrix slicing 
@@ -745,24 +1006,41 @@ class IRVisitor(object):
         # This is conducting the replacements at the output string level rather
         # than the variable name level. If one name appears in another (e.g., φ
         # in `x(φ)` then this leads to clashes, hence the awkward sort.
-        ids_list.sort(key=len,reverse=True)
-        for special in ids_list:
-            if '`' not in special and self.parse_type != ParserTypeEnum.MATLAB:
-                continue
-            # don't convert numbers...
-            if special.isnumeric():
-                continue
-            new_str = self.convert_unicode(special)
+        ids_list.sort(key=lambda x: (-len(x), x))  # longest first; ties by name, not by set order
+        def replace_str(full, target):
+            new_str = self.convert_unicode(target)
             new_str = new_str.replace('-', '_')
-            if new_str != special:
+            if new_str != target:
                 while new_str in names_dict or new_str in self.symtable.keys() or self.is_keyword(new_str):
                     if self.parse_type == ParserTypeEnum.MATLAB:
                         new_str = new_str + '_'
                     else:
                         new_str = '_' + new_str
                 names_dict.append(new_str)
-                res = res.replace(special, new_str)
+                full = full.replace(target, new_str)
+            return full
+        for special in ids_list:
+            if self.has_special_symbol(special):
+                res = replace_str(res, special)
+                continue
+            if '`' not in special and self.parse_type != ParserTypeEnum.MATLAB:
+                continue
+            # don't convert numbers...
+            if special.isnumeric():
+                continue
+            res = replace_str(res, special)
         return self.fill_comment(res)
+
+    def filter_symbol(self, symbol):
+        if '`' in symbol:
+            new_symbol = symbol.replace('`', '')
+            if new_symbol.isnumeric():
+                new_symbol = "num{}".format(new_symbol)
+            elif not self.pattern.fullmatch(new_symbol) or is_keyword(new_symbol):
+                new_symbol = symbol
+        else:
+            new_symbol = symbol
+        return new_symbol
 
     def contain_subscript(self, identifier):
         if identifier in self.get_cur_param_data().ids_dict:

@@ -1,0 +1,15 @@
+ElementSets, BoundaryMatrices, UnsignedBoundaryMatrices, NonZeros, IndicatorVector from MeshConnectivity
+Vertices, Edges from FundamentalPointCloudAccessors(M)
+M ∈ EdgeMesh 
+V, E = ElementSets( M )
+`∂⁰` = BoundaryMatrices(M) 
+`∂⁰ᵀ` = `∂⁰`ᵀ
+`B⁰` = UnsignedBoundaryMatrices(M)
+`B⁰ᵀ` = `B⁰`ᵀ
+
+
+VertexOneRing(v) = vertexset(NonZeros(`B⁰` (`B⁰ᵀ` IndicatorVector({v})))) - {v} where v ∈ V
+VertexOneRing(v) = vertexset(NonZeros(`B⁰` (`B⁰ᵀ` IndicatorVector(v)))) - v where v ⊂  V
+
+EdgeIndex(i, j) = eset_1 where i,j ∈ V,
+eset = edgeset(NonZeros(`∂⁰ᵀ` IndicatorVector({i}))) ∩ edgeset(NonZeros(`∂⁰ᵀ` IndicatorVector({j})))
